@@ -1,0 +1,6 @@
+{
+  "name": "SHARESPACE",
+  "description": "Share what you don't use. Access what you need. A trusted local resource-sharing marketplace for communities and campuses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
