@@ -352,6 +352,10 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 app.post('/api/auth/demo-login', (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(403).json({ error: 'Demo login is disabled.' });
+    return;
+  }
   const email = String(req.body?.email || '').trim().toLowerCase();
   const row = db
     .prepare('SELECT * FROM profiles WHERE email = ? AND is_demo = 1')

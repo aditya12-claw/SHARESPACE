@@ -33,7 +33,14 @@ process.env.SHARESPACE_DB_PATH = TEST_DB_PATH;
 after(() => {
   for (const suffix of ['', '-wal', '-shm']) {
     const file = `${TEST_DB_PATH}${suffix}`;
-    if (fs.existsSync(file)) fs.rmSync(file, { force: true });
+
+    if (fs.existsSync(file)) {
+      try {
+        fs.rmSync(file, { force: true, maxRetries: 5, retryDelay: 200 });
+      } catch (error) {
+        console.warn(`Could not remove test database file: ${file}`, error);
+      }
+    }
   }
 });
 
