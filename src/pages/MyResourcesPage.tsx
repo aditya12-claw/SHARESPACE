@@ -7,6 +7,7 @@ import { WorkspaceLayout } from '../components/WorkspaceLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResourceVisual } from '../components/ResourceVisual';
 import { isValidIsoDateString } from '../shared/bookingRules';
+import { formatINR } from '../shared/currency';
 import { RESOURCE_CATEGORIES } from '../shared/types';
 import type { ItemCondition, ResourceCategory, ResourceListing } from '../shared/types';
 
@@ -126,7 +127,7 @@ export const MyResourcesPage: React.FC = () => {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {item.category} · {item.status.toUpperCase()} · {item.isFree ? 'Free' : `$${item.pricePerDay}/day`}
+                  {item.category} · {item.status.toUpperCase()} · {item.isFree ? 'Free' : `${formatINR(item.pricePerDay)}/day`}
                 </p>
                 <button
                   type="button"
@@ -191,8 +192,8 @@ export const ResourceFormPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }
   const [category, setCategory] = useState<ResourceCategory>('Electronics');
   const [generalLocation, setGeneralLocation] = useState(user?.cityArea || 'North Campus');
   const [isFree, setIsFree] = useState(false);
-  const [pricePerDay, setPricePerDay] = useState(12);
-  const [depositAmount, setDepositAmount] = useState(25);
+  const [pricePerDay, setPricePerDay] = useState(120);
+  const [depositAmount, setDepositAmount] = useState(250);
   const [minDurationDays, setMinDurationDays] = useState(1);
   const [maxDurationDays, setMaxDurationDays] = useState(7);
   const [condition, setCondition] = useState<ItemCondition>('Good');
