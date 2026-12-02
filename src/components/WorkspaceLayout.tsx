@@ -144,7 +144,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           </nav>
         </aside>
 
-        <main className="lg:col-span-9 space-y-6 min-w-0">
+        <section className="lg:col-span-9 space-y-6 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
             <div>
               <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
@@ -157,7 +157,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             {action}
           </div>
           {children}
-        </main>
+        </section>
       </div>
     </div>
   );
