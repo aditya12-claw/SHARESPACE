@@ -814,6 +814,7 @@ export const PrivacyPage: React.FC = () => (
     </p>
     <div className="p-6 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0D1424] space-y-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
       <p>We collect account profile details (display name, username, email, general area), listing records, booking timelines, and messages strictly to operate the resource-sharing marketplace.</p>
+      <p>When you join Early Access, we collect your email address, city or campus area, intended use (borrow, lend, both or institution), and a consent timestamp. These details are used to understand launch interest and manage SHARESPACE launch communications. The list is visible only to authorised administrators. Do not enter an exact home address or sensitive personal information.</p>
       <p>Passwords are salted and hashed with cryptographic scrypt and never stored in plaintext. Exact GPS coordinates are not required or stored.</p>
       <p>Demand Radar displays only aggregated, anonymized category and keyword counts.</p>
     </div>
