@@ -12,6 +12,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { formatINR } from '../shared/currency';
 import { apiFetch } from '../lib/api';
 import {
   bookingsService,
@@ -528,13 +529,13 @@ export const ResourceDetailPage: React.FC = () => {
                 </span>
               ) : (
                 <span className="font-display text-2xl font-bold text-slate-900 dark:text-white">
-                  ${resource.pricePerDay}
+                  ${formatINR(resource.pricePerDay)}
                   <span className="text-sm font-normal text-slate-500 dark:text-slate-400"> / day</span>
                 </span>
               )}
             </div>
             <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-              Deposit: ${resource.depositAmount}
+              Deposit: ${formatINR(resource.depositAmount)}
             </span>
           </div>
 
@@ -616,7 +617,7 @@ export const ResourceDetailPage: React.FC = () => {
                 </div>
                 <div className="flex justify-between font-semibold text-slate-900 dark:text-white">
                   <span>Estimated Total</span>
-                  <span>{resource.isFree ? '$0 (Free)' : `$${estimatedCost}`}</span>
+                  <span>{resource.isFree ? `${formatINR(0)} (Free)` : formatINR(estimatedCost)}</span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
                   No real money is processed on SHARESPACE right now. Handover terms are agreed directly.
