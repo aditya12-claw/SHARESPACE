@@ -28,13 +28,44 @@ import type {
   UserProfile,
 } from '../shared/types';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const LEGACY_DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = path.resolve(process.env.SHARESPACE_DATA_DIR || LEGACY_DATA_DIR);
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
+
 const DB_PATH = process.env.SHARESPACE_DB_PATH
   ? path.resolve(process.env.SHARESPACE_DB_PATH)
   : path.join(DATA_DIR, 'sharespace.db');
+const DB_PARENT_DIR = path.dirname(DB_PATH);
+if (!fs.existsSync(DB_PARENT_DIR)) {
+  fs.mkdirSync(DB_PARENT_DIR, { recursive: true });
+}
+
+// One-time best-effort migration from the original local .data directory when
+// a persistent data directory is first mounted. Never overwrite an existing DB.
+const LEGACY_DB_PATH = path.join(LEGACY_DATA_DIR, 'sharespace.db');
+if (
+  DATA_DIR !== LEGACY_DATA_DIR &&
+  !fs.existsSync(DB_PATH) &&
+  fs.existsSync(LEGACY_DB_PATH)
+) {
+  for (const suffix of ['', '-wal', '-shm']) {
+    const sourcePath = `${LEGACY_DB_PATH}${suffix}`;
+    const targetPath = `${DB_PATH}${suffix}`;
+    if (fs.existsSync(sourcePath) && !fs.existsSync(targetPath)) {
+      fs.copyFileSync(sourcePath, targetPath, fs.constants.COPYFILE_EXCL);
+    }
+  }
+
+  const legacyUploadsDir = path.join(LEGACY_DATA_DIR, 'uploads');
+  const persistentUploadsDir = path.join(DATA_DIR, 'uploads');
+  if (fs.existsSync(legacyUploadsDir) && !fs.existsSync(persistentUploadsDir)) {
+    fs.cpSync(legacyUploadsDir, persistentUploadsDir, { recursive: true, force: false });
+  }
+
+  console.info('SHARESPACE migrated legacy local data into the configured persistent directory.');
+}
 
 export const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');

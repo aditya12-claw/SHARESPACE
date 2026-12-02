@@ -46,7 +46,10 @@ import { findSafeMeetupSpotsWithGemini, MapsGroundingError } from './src/server/
 
 initializeDatabase();
 
-const UPLOAD_DIR = path.resolve(process.cwd(), '.data', 'uploads');
+const SHARESPACE_DATA_DIR = path.resolve(
+  process.env.SHARESPACE_DATA_DIR || path.join(process.cwd(), '.data')
+);
+const UPLOAD_DIR = path.join(SHARESPACE_DATA_DIR, 'uploads');
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
