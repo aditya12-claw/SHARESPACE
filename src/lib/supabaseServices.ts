@@ -263,6 +263,7 @@ export const earlyAccessService = {
       email: params.email.trim().toLowerCase(),
       city_area: params.cityArea.trim(),
       interest: params.interest,
+      consent_given: true,
     });
 
     if (error?.code === '23505') {
