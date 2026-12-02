@@ -207,3 +207,92 @@ export const LocationsPage: React.FC = () => {
     </div>
   );
 };
+
+
+export const PricingPage: React.FC = () => {
+  const { navigate } = useApp();
+  const plans = [
+    {
+      name: 'Community',
+      price: 'Free',
+      billing: 'To join',
+      description: 'For students and neighbours who want to borrow or lend useful items.',
+      features: ['Create a member profile', 'Browse local resources', 'Post borrowing requests', 'Message members and coordinate meetups'],
+    },
+    {
+      name: 'Featured Listing',
+      price: '₹49',
+      billing: 'per featured listing · planned',
+      description: 'Give a useful item extra visibility when your community needs it.',
+      features: ['One-time listing boost', 'Featured placement in browse results', 'Standard member trust and safety tools'],
+    },
+    {
+      name: 'Business',
+      price: '₹299',
+      billing: 'per month · planned',
+      description: 'For local shops, creators, and equipment providers sharing inventory.',
+      features: ['Business profile presence', 'Multiple resource listings', 'Promotional visibility options', 'Community demand insights'],
+    },
+    {
+      name: 'Campus Partner',
+      price: '₹2,999',
+      billing: 'per year · planned',
+      description: 'For colleges, clubs, and campus communities coordinating shared resources.',
+      features: ['Campus community onboarding', 'Institutional resource categories', 'Partner visibility', 'Demand and participation insights'],
+    },
+  ];
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-8">
+      <header className="max-w-3xl space-y-3">
+        <p className="text-xs font-semibold tracking-[0.18em] text-violet-600 dark:text-cyan-400 uppercase">
+          SHARESPACE · India launch
+        </p>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white">
+          Simple plans for sharing more
+        </h1>
+        <p className="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
+          Start with the community. Optional visibility and partner plans are planned for local businesses and campuses.
+        </p>
+      </header>
+
+      <section className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-relaxed text-amber-900 dark:text-amber-200">
+        <strong>Launch pricing preview:</strong> Featured and partner prices are proposed INR rates only. Online payments are not enabled and no fee is being collected through SHARESPACE yet.
+      </section>
+
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {plans.map((plan) => (
+          <article key={plan.name} className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0D1424] p-5 flex flex-col gap-4">
+            <div className="space-y-2">
+              <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">{plan.name}</h2>
+              <div className="flex items-end gap-2">
+                <span className="font-display text-3xl font-extrabold text-slate-900 dark:text-white">{plan.price}</span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">{plan.billing}</p>
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{plan.description}</p>
+            </div>
+            <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 flex-1">
+              {plan.features.map((feature) => (
+                <li key={feature} className="flex gap-2">
+                  <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => navigate('signup')}
+              className="w-full rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500"
+            >
+              Get launch updates
+            </button>
+          </article>
+        ))}
+      </section>
+
+      <div className="text-xs text-slate-500 dark:text-slate-400">
+        Prices may change before checkout launches. Any paid features will appear only after payment processing, receipts, refunds, and merchant verification are ready.
+      </div>
+    </div>
+  );
+};
