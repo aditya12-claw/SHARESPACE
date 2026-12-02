@@ -46,41 +46,45 @@ jobs:
           HEALTH_URL: https://sharespace-production.up.railway.app/api/health
         run: |
           node <<'NODE'
-          const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-          const deadline = Date.now() + 7 * 60 * 1000;
-          let lastStatus = 'unknown';
-          let lastError = null;
+          (async () => {
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            const deadline = Date.now() + 7 * 60 * 1000;
+            let lastStatus = 'unknown';
+            let lastError = null;
 
-          while (Date.now() < deadline) {
-            try {
-              const response = await fetch(process.env.HEALTH_URL, {
-                headers: { accept: 'application/json' },
-                signal: AbortSignal.timeout(10000),
-              });
-              if (!response.ok) {
-                throw new Error(`health endpoint returned HTTP ${response.status}`);
+            while (Date.now() < deadline) {
+              try {
+                const response = await fetch(process.env.HEALTH_URL, {
+                  headers: { accept: 'application/json' },
+                  signal: AbortSignal.timeout(10000),
+                });
+                if (!response.ok) {
+                  throw new Error(`health endpoint returned HTTP ${response.status}`);
+                }
+
+                const health = await response.json();
+                const backup = health.backups || {};
+                lastStatus = String(backup.lastStatus || 'not-started');
+
+                if (backup.configured === true && backup.lastStatus === 'success' && backup.lastSuccessfulAt) {
+                  console.log(`Off-site database backup confirmed at ${backup.lastSuccessfulAt}.`);
+                  return;
+                }
+
+                lastError = backup.configured === false
+                  ? 'backup configuration not available yet'
+                  : 'initial backup is still pending or has failed';
+              } catch (error) {
+                lastError = error instanceof Error ? error.message : 'health check failed';
               }
 
-              const health = await response.json();
-              const backup = health.backups || {};
-              lastStatus = String(backup.lastStatus || 'not-started');
-
-              if (backup.configured === true && backup.lastStatus === 'success' && backup.lastSuccessfulAt) {
-                console.log(`Off-site database backup confirmed at ${backup.lastSuccessfulAt}.`);
-                process.exit(0);
-              }
-
-              lastError = backup.configured === false
-                ? 'backup configuration not available yet'
-                : 'initial backup is still pending or has failed';
-            } catch (error) {
-              lastError = error instanceof Error ? error.message : 'health check failed';
+              console.log(`Waiting for confirmed off-site backup (status: ${lastStatus}).`);
+              await sleep(15000);
             }
 
-            console.log(`Waiting for confirmed off-site backup (status: ${lastStatus}).`);
-            await sleep(15000);
-          }
-
-          console.error(`Off-site backup was not confirmed. Last status: ${lastStatus}; last check: ${lastError || 'none'}.`);
-          process.exit(1);
+            throw new Error(`Off-site backup was not confirmed. Last status: ${lastStatus}; last check: ${lastError || 'none'}.`);
+          })().catch((error) => {
+            console.error(error instanceof Error ? error.message : 'Off-site backup check failed.');
+            process.exitCode = 1;
+          });
           NODE
