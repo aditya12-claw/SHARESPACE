@@ -130,6 +130,23 @@ export const Footer: React.FC = () => {
           </div>
         </div>
 
+        <nav aria-label="Public site pages" className="mt-8 flex flex-wrap gap-x-5 gap-y-3 text-xs text-slate-500 dark:text-slate-400">
+          <a href="/" onClick={(event) => { event.preventDefault(); navigate('home'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Home</a>
+          <a href="/explore" onClick={(event) => { event.preventDefault(); navigate('explore'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Explore</a>
+          <a href="/categories" onClick={(event) => { event.preventDefault(); navigate('categories'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Categories</a>
+          <a href="/how-it-works" onClick={(event) => { event.preventDefault(); navigate('how-it-works'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">How it works</a>
+          <a href="/about" onClick={(event) => { event.preventDefault(); navigate('about'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">About</a>
+          <a href="/locations" onClick={(event) => { event.preventDefault(); navigate('locations'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Locations</a>
+          <a href="/pricing" onClick={(event) => { event.preventDefault(); navigate('pricing'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Pricing</a>
+          <a href="/requests" onClick={(event) => { event.preventDefault(); navigate('requests'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Requests</a>
+          <a href="/faq" onClick={(event) => { event.preventDefault(); navigate('faq'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">FAQ</a>
+          <a href="/contact" onClick={(event) => { event.preventDefault(); navigate('contact'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Contact & Support</a>
+          <a href="/safety" onClick={(event) => { event.preventDefault(); navigate('safety'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Trust & Safety</a>
+          <a href="/guidelines" onClick={(event) => { event.preventDefault(); navigate('guidelines'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Community Guidelines</a>
+          <a href="/privacy" onClick={(event) => { event.preventDefault(); navigate('privacy'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Privacy</a>
+          <a href="/terms" onClick={(event) => { event.preventDefault(); navigate('terms'); }} className="hover:text-violet-600 dark:hover:text-cyan-400">Terms</a>
+        </nav>
+
         <div className="mt-10 pt-6 border-t border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
           <p>&copy; {new Date().getFullYear()} SHARESPACE. Built for sustainable community sharing.</p>
           <p>

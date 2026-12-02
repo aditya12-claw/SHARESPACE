@@ -72,42 +72,52 @@ export type AppView =
   | 'admin';
 
 const VALID_VIEWS = new Set<string>([
-  'home',
-  'explore',
-  'resource-detail',
-  'categories',
-  'how-it-works',
-  'about',
-  'contact',
-  'locations',
-  'pricing',
-  'faq',
-  'guidelines',
-  'safety',
-  'privacy',
-  'terms',
-  'login',
-  'signup',
-  'forgot-password',
-  'reset-password',
-  'dashboard',
-  'profile',
-  'edit-profile',
-  'my-resources',
-  'add-resource',
-  'edit-resource',
-  'requests',
-  'create-request',
-  'request-detail',
-  'demand-radar',
-  'bookings',
-  'booking-detail',
-  'messages',
-  'notifications',
-  'favorites',
-  'settings',
-  'admin',
+  'home', 'explore', 'resource-detail', 'categories', 'how-it-works', 'about',
+  'contact', 'locations', 'pricing', 'faq', 'guidelines', 'safety', 'privacy',
+  'terms', 'login', 'signup', 'forgot-password', 'reset-password', 'dashboard',
+  'profile', 'edit-profile', 'my-resources', 'add-resource', 'edit-resource',
+  'requests', 'create-request', 'request-detail', 'demand-radar', 'bookings',
+  'booking-detail', 'messages', 'notifications', 'favorites', 'settings', 'admin',
 ]);
+
+const PUBLIC_ROUTE_VIEWS = new Set<AppView>([
+  'home', 'explore', 'resource-detail', 'categories', 'how-it-works', 'about',
+  'contact', 'locations', 'pricing', 'faq', 'guidelines', 'safety', 'privacy',
+  'terms', 'login', 'signup', 'forgot-password', 'requests', 'demand-radar',
+]);
+
+function readRouteFromLocation(): { view: AppView; param: string | null } | null {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('autostart') === '1') return { view: 'explore', param: null };
+  if (params.get('resource')) return { view: 'resource-detail', param: params.get('resource') };
+
+  const hash = window.location.hash.replace(/^#/, '');
+  if (hash.includes('type=recovery')) return { view: 'reset-password', param: null };
+  if (hash) {
+    const parts = hash.split('/');
+    const hashView = parts[0];
+    if (hashView && VALID_VIEWS.has(hashView)) {
+      return {
+        view: hashView as AppView,
+        param: parts.length > 1 && parts[1] ? decodeURIComponent(parts.slice(1).join('/')) : null,
+      };
+    }
+  }
+
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  if (segments[0] === 'resource' && segments[1]) {
+    return { view: 'resource-detail', param: decodeURIComponent(segments[1]) };
+  }
+  const slug = segments[0] || 'home';
+  return PUBLIC_ROUTE_VIEWS.has(slug) ? { view: slug as AppView, param: null } : null;
+}
+
+function routePathForView(view: AppView, param: string | null): string | null {
+  if (!PUBLIC_ROUTE_VIEWS.has(view)) return null;
+  if (view === 'home') return '/';
+  if (view === 'resource-detail' && param) return `/resource/${encodeURIComponent(param)}`;
+  return `/${view}`;
+}
 
 export interface ToastItem {
   id: string;
@@ -158,13 +168,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const initialClientCfg = getSupabaseClientConfig();
 
   const [view, setView] = useState<AppView>(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') return 'explore';
-    if (params.get('resource')) return 'resource-detail';
-    const hash = window.location.hash.replace(/^#/, '');
-    if (hash.includes('type=recovery')) return 'reset-password';
-    const hashView = hash.split('/')[0];
-    if (hashView && VALID_VIEWS.has(hashView)) return hashView as AppView;
+    const route = readRouteFromLocation();
+    if (route) return route.view;
     if (initialCache.lastView && VALID_VIEWS.has(initialCache.lastView)) {
       return initialCache.lastView as AppView;
     }
@@ -172,11 +177,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [viewParam, setViewParam] = useState<string | null>(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('resource')) return params.get('resource');
-    const hash = window.location.hash.replace(/^#/, '');
-    const parts = hash.split('/');
-    if (parts.length > 1 && parts[1]) return decodeURIComponent(parts.slice(1).join('/'));
+    const route = readRouteFromLocation();
+    if (route) return route.param;
     return initialCache.lastViewParam ?? null;
   });
 
@@ -249,40 +251,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setView(nextView);
     setViewParam(param);
     writeDemoStorage({ lastView: nextView, lastViewParam: param });
-    const nextHash = param ? `#${nextView}/${encodeURIComponent(param)}` : `#${nextView}`;
-    if (window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
-    }
+
+    const publicPath = routePathForView(nextView, param);
+    const nextLocation = publicPath ?? (param
+      ? `#${nextView}/${encodeURIComponent(param)}`
+      : `#${nextView}`);
+    const currentLocation = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (currentLocation !== nextLocation) window.history.pushState(null, '', nextLocation);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
-    const syncFromHash = () => {
-      const hash = window.location.hash.replace(/^#/, '');
-      if (!hash) {
+    const syncFromLocation = () => {
+      const route = readRouteFromLocation();
+      if (!route) {
         setView('home');
         setViewParam(null);
         return;
       }
-      if (hash.includes('type=recovery')) {
-        setView('reset-password');
-        setViewParam(null);
-        return;
-      }
-      const parts = hash.split('/');
-      const hashView = parts[0];
-      if (hashView && VALID_VIEWS.has(hashView)) {
-        const nextParam = parts.length > 1 && parts[1] ? decodeURIComponent(parts.slice(1).join('/')) : null;
-        setView(hashView as AppView);
-        setViewParam(nextParam);
-        writeDemoStorage({ lastView: hashView, lastViewParam: nextParam });
-      }
+      setView(route.view);
+      setViewParam(route.param);
+      writeDemoStorage({ lastView: route.view, lastViewParam: route.param });
     };
-    window.addEventListener('hashchange', syncFromHash);
-    window.addEventListener('popstate', syncFromHash);
+    window.addEventListener('hashchange', syncFromLocation);
+    window.addEventListener('popstate', syncFromLocation);
     return () => {
-      window.removeEventListener('hashchange', syncFromHash);
-      window.removeEventListener('popstate', syncFromHash);
+      window.removeEventListener('hashchange', syncFromLocation);
+      window.removeEventListener('popstate', syncFromLocation);
     };
   }, []);
 
