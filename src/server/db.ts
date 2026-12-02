@@ -29,12 +29,12 @@ import type {
 } from '../shared/types';
 
 const LEGACY_DATA_DIR = path.resolve(process.cwd(), '.data');
-const DATA_DIR = path.resolve(process.env.SHARESPACE_DATA_DIR || LEGACY_DATA_DIR);
+export const DATA_DIR = path.resolve(process.env.SHARESPACE_DATA_DIR || LEGACY_DATA_DIR);
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-const DB_PATH = process.env.SHARESPACE_DB_PATH
+export const DB_PATH = process.env.SHARESPACE_DB_PATH
   ? path.resolve(process.env.SHARESPACE_DB_PATH)
   : path.join(DATA_DIR, 'sharespace.db');
 const DB_PARENT_DIR = path.dirname(DB_PATH);

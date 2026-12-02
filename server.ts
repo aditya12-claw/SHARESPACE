@@ -43,6 +43,7 @@ import {
   signSessionToken,
 } from './src/server/supabaseAdmin';
 import { findSafeMeetupSpotsWithGemini, MapsGroundingError } from './src/server/mapsGrounding';
+import { getBackupStatus, startBackupScheduler } from './src/server/backup';
 
 initializeDatabase();
 
@@ -248,6 +249,7 @@ app.get('/api/health', (_req, res) => {
     authProvider: status.authProvider,
     databaseEngine: status.databaseEngine,
     storageEngine: status.storageEngine,
+    backups: getBackupStatus(),
     settings: getPlatformSettings(),
   });
 });
@@ -2097,6 +2099,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`SHARESPACE server listening on http://localhost:${PORT}`);
+    startBackupScheduler();
   });
 }
 
