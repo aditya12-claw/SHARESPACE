@@ -246,6 +246,35 @@ export const storageService = {
 
 // ---------- SETTINGS SERVICE ----------
 
+// ---------- EARLY ACCESS SERVICE ----------
+
+export const earlyAccessService = {
+  async join(params: {
+    email: string;
+    cityArea: string;
+    interest: 'borrow' | 'lend' | 'both' | 'institution';
+  }): Promise<{ ok: boolean; alreadyOnList: boolean; error: string | null }> {
+    const ctx = requireClient();
+    if ('error' in ctx) {
+      return { ok: false, alreadyOnList: false, error: ctx.error };
+    }
+
+    const { error } = await ctx.client.from('early_access_signups').insert({
+      email: params.email.trim().toLowerCase(),
+      city_area: params.cityArea.trim(),
+      interest: params.interest,
+    });
+
+    if (error?.code === '23505') {
+      return { ok: true, alreadyOnList: true, error: null };
+    }
+    if (error) {
+      return { ok: false, alreadyOnList: false, error: error.message };
+    }
+    return { ok: true, alreadyOnList: false, error: null };
+  },
+};
+
 export const settingsService = {
   async getPlatformSettings(): Promise<SupabaseServiceResult<PlatformSettings>> {
     const ctx = requireClient();
