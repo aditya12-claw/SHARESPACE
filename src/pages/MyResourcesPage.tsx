@@ -499,14 +499,14 @@ export const ResourceFormPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }
               onChange={(e) => setIsFree(e.target.checked)}
               className="rounded border-slate-300 text-violet-600"
             />
-            Offer for free community sharing ($0/day)
+            Offer for free community sharing (₹0/day)
           </label>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {!isFree && (
               <div>
                 <label htmlFor="res-price" className="block text-xs font-medium mb-1">
-                  Daily Rate ($/day)
+                  Daily Rate (₹/day)
                 </label>
                 <input
                   id="res-price"
@@ -520,7 +520,7 @@ export const ResourceFormPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }
             )}
             <div>
               <label htmlFor="res-deposit" className="block text-xs font-medium mb-1">
-                Reference Deposit ($)
+                Reference Deposit (₹)
               </label>
               <input
                 id="res-deposit"
