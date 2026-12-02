@@ -34,6 +34,7 @@ import { BookingDetailPage, BookingsListPage } from './pages/BookingsPages';
 import { FavoritesPage, MessagesPage, NotificationsPage } from './pages/CommunicationPages';
 import { EditProfilePage, ProfilePage, SettingsPage } from './pages/ProfileAndSettingsPages';
 import { AdminPage } from './pages/AdminPage';
+import { ContactPage, LocationsPage } from './pages/ContactLocationsPages';
 
 const AppShell: React.FC = () => {
   const {
@@ -67,6 +68,10 @@ const AppShell: React.FC = () => {
         return <HowItWorksPage />;
       case 'about':
         return <AboutPage />;
+      case 'contact':
+        return <ContactPage />;
+      case 'locations':
+        return <LocationsPage />;
       case 'faq':
         return <FaqPage />;
       case 'guidelines':
