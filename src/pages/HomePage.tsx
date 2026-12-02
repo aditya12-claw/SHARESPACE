@@ -135,7 +135,7 @@ export const HomePage: React.FC = () => {
                   <div className="relative z-10 max-w-md text-center space-y-5">
                     <div className="mx-auto grid grid-cols-2 gap-3 max-w-[260px]">
                       {[
-                        { label: 'Cameras & optics', icon: Camera },
+                        { label: 'Cameras & optics', icon: Radio },
                         { label: 'Books & study', icon: Search },
                         { label: 'Tools & makerspace', icon: Compass },
                         { label: 'Creative gear', icon: Sparkles },
