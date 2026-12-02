@@ -100,7 +100,7 @@ export const ResourceCard: React.FC<ResourceCardProps> = ({ resource }) => {
               </span>
             ) : (
               <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                ${formatINR(resource.pricePerDay)}
+                {formatINR(resource.pricePerDay)}
                 <span className="text-xs font-normal text-slate-500 dark:text-slate-400">/day</span>
               </span>
             )}
