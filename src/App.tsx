@@ -36,9 +36,109 @@ import { EditProfilePage, ProfilePage, SettingsPage } from './pages/ProfileAndSe
 import { AdminPage } from './pages/AdminPage';
 import { ContactPage, LocationsPage, PricingPage } from './pages/ContactLocationsPages';
 
+const PUBLIC_PAGE_META: Partial<Record<string, { title: string; description: string; indexable: boolean }>> = {
+  home: {
+    title: "SHARESPACE | Borrow & Lend Useful Things Locally",
+    description: "Join SHARESPACE, an India-focused community marketplace for sharing books, tools, cameras, electronics and everyday equipment.",
+    indexable: true,
+  },
+  explore: {
+    title: "Explore Shared Resources | SHARESPACE",
+    description: "Explore community-listed books, cameras, electronics, sports gear and tools. Browse resources by category and general area.",
+    indexable: true,
+  },
+  categories: {
+    title: "Browse 14 Sharing Categories | SHARESPACE",
+    description: "Browse books, study materials, calculators, electronics, cameras, sports equipment, tools, furniture and more on SHARESPACE.",
+    indexable: true,
+  },
+  "how-it-works": {
+    title: "How SHARESPACE Works | Borrow and Lend Locally",
+    description: "Learn how to list items, make borrowing requests, agree on safe meetups and build trust in the SHARESPACE community.",
+    indexable: true,
+  },
+  about: {
+    title: "About SHARESPACE | Community Resource Sharing in India",
+    description: "SHARESPACE is building a simpler way for students and local communities in India to access useful things without buying everything.",
+    indexable: true,
+  },
+  locations: {
+    title: "Community Locations and Meetups | SHARESPACE",
+    description: "Explore member-listed city, neighbourhood and campus areas. SHARESPACE does not publish members' exact home addresses.",
+    indexable: true,
+  },
+  pricing: {
+    title: "Plans and Launch Pricing Preview | SHARESPACE",
+    description: "See SHARESPACE's free community access and proposed featured-listing, business and campus partner plans. Paid checkout is not active yet.",
+    indexable: true,
+  },
+  requests: {
+    title: "Community Borrowing Requests | SHARESPACE",
+    description: "See what people in the community are looking to borrow and discover opportunities to share useful resources.",
+    indexable: true,
+  },
+  "demand-radar": {
+    title: "Community Demand Radar | SHARESPACE",
+    description: "Explore aggregated community demand signals and understand which shared resources people are looking for.",
+    indexable: true,
+  },
+  faq: {
+    title: "Frequently Asked Questions | SHARESPACE",
+    description: "Get answers about borrowing, lending, listings, bookings, meetups, privacy and trust on SHARESPACE.",
+    indexable: true,
+  },
+  guidelines: {
+    title: "Community Guidelines | SHARESPACE",
+    description: "Read the rules for responsible listings, respectful communication and safe resource sharing on SHARESPACE.",
+    indexable: true,
+  },
+  safety: {
+    title: "Trust and Safety | SHARESPACE",
+    description: "Learn how SHARESPACE approaches member safety, secure communication, reporting and responsible meetups.",
+    indexable: true,
+  },
+  contact: {
+    title: "Contact and Support | SHARESPACE",
+    description: "Find the available in-platform support routes for SHARESPACE listings, bookings, account questions and safety reports.",
+    indexable: false,
+  },
+  privacy: {
+    title: "Privacy Information Draft | SHARESPACE",
+    description: "Draft privacy information for SHARESPACE. This document is a starter template and is not a final legal policy.",
+    indexable: false,
+  },
+  terms: {
+    title: "Terms of Service Draft | SHARESPACE",
+    description: "Draft terms for SHARESPACE. This document is a starter template and is not a final legal agreement.",
+    indexable: false,
+  },
+  login: {
+    title: "Sign In | SHARESPACE",
+    description: "Sign in to your SHARESPACE community account.",
+    indexable: false,
+  },
+  signup: {
+    title: "Join SHARESPACE Early Access",
+    description: "Join the SHARESPACE early-access list and receive updates about community resource sharing in India.",
+    indexable: false,
+  },
+  "forgot-password": {
+    title: "Password Recovery | SHARESPACE",
+    description: "Recover access to your SHARESPACE account.",
+    indexable: false,
+  },
+  "reset-password": {
+    title: "Reset Password | SHARESPACE",
+    description: "Set a new password for your SHARESPACE account.",
+    indexable: false,
+  },
+};
+
 const AppShell: React.FC = () => {
   const {
     view,
+    viewParam,
+    resources,
     demoModeActive,
     supabaseConnected,
     supabaseSchemaPending,
@@ -47,6 +147,53 @@ const AppShell: React.FC = () => {
     navigate,
   } = useApp();
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const page = PUBLIC_PAGE_META[view];
+    const resource = view === 'resource-detail'
+      ? resources.find((item) => item.id === viewParam && item.status === 'active' && !item.isDemo)
+      : undefined;
+    const title = resource
+      ? `${resource.title} near ${resource.generalLocation} | SHARESPACE`
+      : page?.title || 'SHARESPACE | Community Resource Sharing';
+    const description = resource
+      ? `View ${resource.title}, listed in ${resource.generalLocation}. Check details, availability and booking information on SHARESPACE.`
+      : page?.description || 'Share useful resources with students and local communities in India.';
+    const indexable = resource ? true : Boolean(page?.indexable);
+
+    document.title = title;
+    const ensureMeta = (selector: string, attribute: string, value: string) => {
+      let element = document.head.querySelector<HTMLMetaElement>(selector);
+      if (!element) {
+        element = document.createElement('meta');
+        element.setAttribute(attribute, selector.includes('property=') ? selector.match(/property="([^"]+)"/)?.[1] || '' : selector.match(/name="([^"]+)"/)?.[1] || '');
+        document.head.appendChild(element);
+      }
+      element.content = value;
+    };
+    ensureMeta('meta[name="description"]', 'name', description);
+    ensureMeta('meta[name="robots"]', 'name', indexable ? 'index,follow,max-image-preview:large' : 'noindex,nofollow');
+    ensureMeta('meta[property="og:title"]', 'property', title);
+    ensureMeta('meta[property="og:description"]', 'property', description);
+    ensureMeta('meta[property="og:url"]', 'property', window.location.href.split('#')[0]);
+    ensureMeta('meta[name="twitter:title"]', 'name', title);
+    ensureMeta('meta[name="twitter:description"]', 'name', description);
+
+    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    if (indexable) {
+      const canonicalPath = resource
+        ? `/resource/${encodeURIComponent(resource.id)}`
+        : view === 'home' ? '/' : `/${view}`;
+      canonical.href = `${window.location.origin}${canonicalPath}`;
+    } else {
+      canonical.remove();
+    }
+  }, [view, viewParam, resources]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
