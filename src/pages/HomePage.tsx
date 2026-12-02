@@ -42,7 +42,6 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <div className="lg:col-span-5 space-y-6">
-            >
               <p className="text-xs font-medium text-violet-600 dark:text-cyan-400 tracking-wide">
                 Community &amp; Campus Resource Marketplace
               </p>
