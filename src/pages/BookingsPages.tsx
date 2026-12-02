@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { formatINR } from '../shared/currency';
 import { apiFetch } from '../lib/api';
 import {
   bookingsService,
@@ -141,8 +142,8 @@ export const BookingsListPage: React.FC = () => {
                       </button>
                       <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">
                         {b.startDate} to {b.endDate} ({b.totalDays} days) ·{' '}
-                        {b.estimatedTotal === 0 ? 'Free' : `$${b.estimatedTotal}`}
-                        {b.depositAmount > 0 ? ` · Deposit Ref: $${b.depositAmount}` : ''}
+                        {b.estimatedTotal === 0 ? 'Free' : formatINR(b.estimatedTotal)}
+                        {b.depositAmount > 0 ? ` · Deposit Ref: ${formatINR(b.depositAmount)}` : ''}
                       </p>
                       <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1">
                         Handover: B {b.handoverBorrowerConfirmed ? '✓' : '·'} / O{' '}
@@ -207,8 +208,8 @@ export const BookingsListPage: React.FC = () => {
                           </button>
                         </td>
                         <td className="p-3">{isOwner ? 'Owner' : 'Borrower'}</td>
-                        <td className="p-3">{b.estimatedTotal === 0 ? '$0' : `$${b.estimatedTotal}`}</td>
-                        <td className="p-3">${b.depositAmount}</td>
+                        <td className="p-3">{b.estimatedTotal === 0 ? formatINR(0) : formatINR(b.estimatedTotal)}</td>
+                        <td className="p-3">{formatINR(b.depositAmount)}</td>
                         <td className="p-3 font-mono text-[11px]">
                           H:{b.handoverBorrowerConfirmed && b.handoverOwnerConfirmed ? '2/2' : b.handoverBorrowerConfirmed || b.handoverOwnerConfirmed ? '1/2' : '0/2'} · R:{b.returnBorrowerConfirmed && b.returnOwnerConfirmed ? '2/2' : b.returnBorrowerConfirmed || b.returnOwnerConfirmed ? '1/2' : '0/2'}
                         </td>
@@ -638,10 +639,10 @@ export const BookingDetailPage: React.FC = () => {
             <p>Dates: {booking.startDate} to {booking.endDate} ({booking.totalDays} days)</p>
             <p>
               Estimated Reference Total:{' '}
-              {booking.estimatedTotal === 0 ? '$0 (Free)' : `$${booking.estimatedTotal}`}
+              {booking.estimatedTotal === 0 ? `${formatINR(0)} (Free)` : formatINR(booking.estimatedTotal)}
             </p>
             <p>
-              Deposit Reference: ${booking.depositAmount} (no payment processed online)
+              Deposit Reference: ${formatINR(booking.depositAmount)} (no payment processed online)
             </p>
             <p>Purpose: {booking.purposeNote || 'Not specified'}</p>
             <p className="text-[11px] font-mono text-slate-500">
