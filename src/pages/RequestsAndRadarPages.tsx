@@ -457,7 +457,7 @@ export const CreateRequestPage: React.FC = () => {
           </label>
           {!wantsFreeOnly && (
             <div className="flex items-center gap-2 text-sm">
-              <label htmlFor="req-budget">Max Budget ($/day):</label>
+              <label htmlFor="req-budget">Max Budget (₹/day):</label>
               <input
                 id="req-budget"
                 type="number"
