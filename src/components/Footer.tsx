@@ -111,6 +111,16 @@ export const Footer: React.FC = () => {
                   Terms of Service Template
                 </button>
               </li>
+              <li>
+                <button type="button" onClick={() => navigate('contact')} className="hover:text-slate-900 dark:hover:text-white">
+                  Contact &amp; Support
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('locations')} className="hover:text-slate-900 dark:hover:text-white">
+                  Locations &amp; Meetups
+                </button>
+              </li>
             </ul>
           </div>
         </div>
