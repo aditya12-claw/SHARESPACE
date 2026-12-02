@@ -51,6 +51,15 @@ export interface SupabaseServiceResult<T> {
   error: string | null;
 }
 
+export interface EarlyAccessSignupSummary {
+  id: string;
+  email: string;
+  cityArea: string;
+  interest: 'borrow' | 'lend' | 'both' | 'institution';
+  consentedAt: string;
+  createdAt: string;
+}
+
 function requireClient(): { client: SupabaseClient } | { error: string } {
   const client = getSupabaseClient();
   if (!client) {
@@ -249,6 +258,31 @@ export const storageService = {
 // ---------- EARLY ACCESS SERVICE ----------
 
 export const earlyAccessService = {
+  async listForAdmin(): Promise<SupabaseServiceResult<EarlyAccessSignupSummary[]>> {
+    const ctx = requireClient();
+    if ('error' in ctx) return { ok: false, data: null, error: ctx.error };
+
+    const { data, error } = await ctx.client
+      .from('early_access_signups')
+      .select('id,email,city_area,interest,consented_at,created_at')
+      .order('created_at', { ascending: false })
+      .limit(500);
+
+    if (error) return { ok: false, data: null, error: error.message };
+    return {
+      ok: true,
+      data: (data || []).map((row) => ({
+        id: String(row.id),
+        email: String(row.email),
+        cityArea: String(row.city_area),
+        interest: String(row.interest) as EarlyAccessSignupSummary['interest'],
+        consentedAt: String(row.consented_at),
+        createdAt: String(row.created_at),
+      })),
+      error: null,
+    };
+  },
+
   async join(params: {
     email: string;
     cityArea: string;
