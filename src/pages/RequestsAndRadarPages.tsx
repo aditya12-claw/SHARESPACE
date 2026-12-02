@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Plus, Radio, Search, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { formatINR } from '../shared/currency';
 import { apiFetch } from '../lib/api';
 import { requestsService } from '../lib/supabaseServices';
 import { ResourceVisual } from '../components/ResourceVisual';
@@ -186,7 +187,7 @@ export const RequestsBoardPage: React.FC = () => {
               <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-xs">
                 <span className="text-slate-600 dark:text-slate-400 tabular-nums">
                   {req.generalLocation} · {req.neededFrom} to {req.neededTo} ·{' '}
-                  {req.wantsFreeOnly ? 'Free only' : `Up to $${req.maxBudgetPerDay}/day`}
+                  {req.wantsFreeOnly ? 'Free only' : `Up to ${formatINR(req.maxBudgetPerDay)}/day`}
                 </span>
                 <button
                   type="button"
@@ -602,7 +603,7 @@ export const RequestDetailPage: React.FC = () => {
         <p className="text-sm text-slate-600 dark:text-slate-300">{request.description}</p>
         <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
           Needed: {request.neededFrom} to {request.neededTo} · Budget:{' '}
-          {request.wantsFreeOnly ? 'Free only' : `Up to $${request.maxBudgetPerDay}/day`}
+          {request.wantsFreeOnly ? 'Free only' : `Up to ${formatINR(request.maxBudgetPerDay)}/day`}
         </p>
       </div>
 
@@ -652,7 +653,7 @@ export const RequestDetailPage: React.FC = () => {
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {m.resource.generalLocation} · Estimated cost for {m.daysRequested} days:{' '}
-                    {m.estimatedTotalCost === 0 ? 'Free' : `$${m.estimatedTotalCost}`}
+                    {m.estimatedTotalCost === 0 ? 'Free' : formatINR(m.estimatedTotalCost)}
                   </p>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     Why it matches: {m.reasons.join(' · ')}
