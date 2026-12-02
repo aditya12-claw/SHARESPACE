@@ -121,6 +121,11 @@ export const Footer: React.FC = () => {
                   Locations &amp; Meetups
                 </button>
               </li>
+              <li>
+                <button type="button" onClick={() => navigate('pricing')} className="hover:text-slate-900 dark:hover:text-white">
+                  Pricing &amp; Plans
+                </button>
+              </li>
             </ul>
           </div>
         </div>
