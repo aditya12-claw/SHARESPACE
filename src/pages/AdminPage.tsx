@@ -92,7 +92,8 @@ export const AdminPage: React.FC = () => {
       const res = await apiFetch<AdminOverviewData>('/api/admin/overview');
       setData(res);
       setSettingsDraft(res.settings);
-      setEarlyAccessSignups([]);
+      const waitlist = await apiFetch<{ signups: EarlyAccessSignupSummary[] }>('/api/admin/early-access');
+      setEarlyAccessSignups(waitlist.signups || []);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Admin authorization required.');

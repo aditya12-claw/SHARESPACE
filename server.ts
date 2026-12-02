@@ -118,6 +118,25 @@ function checkAuthRateLimit(ip: string): boolean {
   return true;
 }
 
+const earlyAccessRateMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkEarlyAccessRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = earlyAccessRateMap.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    earlyAccessRateMap.set(ip, { count: 1, resetAt: now + 10 * 60_000 });
+    if (earlyAccessRateMap.size > 5_000) {
+      for (const [key, value] of earlyAccessRateMap) {
+        if (value.resetAt <= now) earlyAccessRateMap.delete(key);
+      }
+    }
+    return true;
+  }
+  if (entry.count >= 5) return false;
+  entry.count += 1;
+  return true;
+}
+
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
   const result: Record<string, string> = {};
   if (!cookieHeader) return result;
@@ -694,6 +713,48 @@ app.post('/api/payments/razorpay/verify', async (req, res) => {
 });
 
 // ---------- AUTH ROUTES ----------
+
+const earlyAccessSignupSchema = z.object({
+  email: z.string().trim().email().max(254),
+  cityArea: z.string().trim().min(2).max(80),
+  interest: z.enum(['borrow', 'lend', 'both', 'institution']),
+  consentGiven: z.literal(true),
+  website: z.string().max(200).optional(),
+});
+
+app.post('/api/early-access', (req, res) => {
+  const parsed = earlyAccessSignupSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Enter a valid email, city or campus area, interest and consent.' });
+    return;
+  }
+
+  // Honeypot submissions receive a neutral success response but are never stored.
+  if (parsed.data.website?.trim()) {
+    res.status(200).json({ ok: true, alreadyOnList: false });
+    return;
+  }
+
+  if (!checkEarlyAccessRateLimit(req.ip || 'unknown')) {
+    res.status(429).json({ error: 'Too many early-access attempts. Please try again later.' });
+    return;
+  }
+
+  const email = parsed.data.email.toLowerCase();
+  const result = db.prepare(
+    `INSERT OR IGNORE INTO early_access_signups
+      (id, email, city_area, interest, consented_at)
+     VALUES (?, ?, ?, ?, ?)`
+  ).run(
+    `early-${crypto.randomUUID()}`,
+    email,
+    parsed.data.cityArea,
+    parsed.data.interest,
+    new Date().toISOString()
+  );
+
+  res.status(200).json({ ok: true, alreadyOnList: result.changes === 0 });
+});
 
 const signupSchema = z.object({
   email: z.string().email().max(160),
@@ -2240,6 +2301,26 @@ app.delete('/api/blocks/:userId', requireAuth, (req: AuthedRequest, res) => {
 });
 
 // ---------- PROTECTED ADMIN ROUTES (Server-Side RBAC) ----------
+
+app.get('/api/admin/early-access', requireAdmin, (_req, res) => {
+  const rows = db.prepare(
+    `SELECT id, email, city_area, interest, consented_at, created_at
+     FROM early_access_signups
+     ORDER BY created_at DESC
+     LIMIT 500`
+  ).all() as Record<string, unknown>[];
+
+  res.json({
+    signups: rows.map((row) => ({
+      id: String(row.id),
+      email: String(row.email),
+      cityArea: String(row.city_area),
+      interest: String(row.interest),
+      consentedAt: String(row.consented_at),
+      createdAt: String(row.created_at),
+    })),
+  });
+});
 
 app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   const totalUsers = (db.prepare('SELECT COUNT(*) as c FROM profiles').get() as { c: number }).c;

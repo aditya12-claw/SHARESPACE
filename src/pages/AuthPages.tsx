@@ -3,7 +3,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiFetch, setMemoryAuthToken } from '../lib/api';
 import { supabaseAuth } from '../lib/supabase';
-import { earlyAccessService, profilesService } from '../lib/supabaseServices';
+import { profilesService } from '../lib/supabaseServices';
 import type { UserProfile } from '../shared/types';
 
 const AUTH_EMAIL_ENABLED = import.meta.env.VITE_AUTH_EMAIL_ENABLED === 'true';
@@ -253,18 +253,18 @@ export const SignupPage: React.FC = () => {
       pushToast('error', 'Please confirm consent before joining the early access list.');
       return;
     }
-    if (!supabaseConnected) {
-      pushToast('error', 'Early access is temporarily unavailable. Please try again shortly.');
-      return;
-    }
     setWaitlistSubmitting(true);
     try {
-      const result = await earlyAccessService.join({
-        email: waitlistEmail,
-        cityArea: waitlistCity,
-        interest: waitlistInterest,
+      const result = await apiFetch<{ ok: boolean; alreadyOnList: boolean }>('/api/early-access', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: waitlistEmail,
+          cityArea: waitlistCity,
+          interest: waitlistInterest,
+          consentGiven: waitlistConsent,
+          website: waitlistWebsite,
+        }),
       });
-      if (!result.ok) throw new Error(result.error || 'Unable to join the early access list.');
       setWaitlistDone(true);
       pushToast(
         'success',

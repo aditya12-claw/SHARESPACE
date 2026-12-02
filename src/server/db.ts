@@ -392,6 +392,18 @@ export function initializeDatabase(): void {
       event_type TEXT NOT NULL,
       processed_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS early_access_signups (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      city_area TEXT NOT NULL,
+      interest TEXT NOT NULL CHECK (interest IN ('borrow', 'lend', 'both', 'institution')),
+      consented_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_early_access_signups_created
+      ON early_access_signups(created_at DESC);
   `);
 
   // Safe idempotent column migrations for existing SQLite databases
