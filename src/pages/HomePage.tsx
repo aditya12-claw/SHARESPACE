@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   CalendarCheck,
@@ -18,6 +18,7 @@ import { ResourceCard } from '../components/ResourceCard';
 import { RESOURCE_CATEGORIES } from '../shared/types';
 
 export const HomePage: React.FC = () => {
+  const [showInteractivePreview, setShowInteractivePreview] = useState(false);
   const {
     navigate,
     resources,
@@ -114,19 +115,52 @@ export const HomePage: React.FC = () => {
             </motion.div>
 
             <div className="lg:col-span-7">
-              <React.Suspense
-                fallback={
-                  <div
-                    className="relative w-full h-[420px] lg:h-[520px] rounded-2xl border border-slate-200 dark:border-white/10 bg-[#090F1E] overflow-hidden flex items-center justify-center"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <p className="text-sm text-slate-300">Loading interactive resource preview…</p>
+              {showInteractivePreview ? (
+                <React.Suspense
+                  fallback={
+                    <div
+                      className="relative w-full h-[420px] lg:h-[520px] rounded-2xl border border-slate-200 dark:border-white/10 bg-[#090F1E] overflow-hidden flex items-center justify-center"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <p className="text-sm text-slate-300">Loading interactive resource preview…</p>
+                    </div>
+                  }
+                >
+                  <HeroScene3D onSelectCategory={handle3DCategoryClick} />
+                </React.Suspense>
+              ) : (
+                <div className="relative w-full h-[420px] lg:h-[520px] rounded-2xl border border-slate-200 dark:border-white/10 bg-[#090F1E] overflow-hidden flex items-center justify-center p-6">
+                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(124,58,237,0.22),transparent_48%),radial-gradient(circle_at_78%_22%,rgba(34,211,238,0.12),transparent_35%)]" aria-hidden="true" />
+                  <div className="relative z-10 max-w-md text-center space-y-5">
+                    <div className="mx-auto grid grid-cols-2 gap-3 max-w-[260px]">
+                      {[
+                        { label: 'Cameras & optics', icon: Camera },
+                        { label: 'Books & study', icon: Search },
+                        { label: 'Tools & makerspace', icon: Compass },
+                        { label: 'Creative gear', icon: Sparkles },
+                      ].map(({ label, icon: Icon }) => (
+                        <div key={label} className="rounded-xl border border-white/10 bg-white/[0.05] px-3 py-4 text-slate-200">
+                          <Icon className="w-6 h-6 mx-auto text-cyan-300" aria-hidden="true" />
+                          <p className="mt-2 text-[11px]">{label}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-sm font-semibold text-white">Interactive Resource Constellation</p>
+                      <p className="text-xs leading-relaxed text-slate-400">Explore the 3D preview when you're ready. The marketplace is available without it.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowInteractivePreview(true)}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-5 py-3 text-sm font-semibold text-white hover:bg-violet-500 transition-colors"
+                    >
+                      <Sparkles className="w-4 h-4" aria-hidden="true" />
+                      Load interactive 3D preview
+                    </button>
                   </div>
-                }
-              >
-                <HeroScene3D onSelectCategory={handle3DCategoryClick} />
-              </React.Suspense>
+                </div>
+              )}
             </div>
           </div>
         </div>
