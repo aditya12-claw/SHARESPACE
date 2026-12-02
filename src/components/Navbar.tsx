@@ -78,6 +78,15 @@ export const Navbar: React.FC = () => {
           >
             About
           </button>
+          <button
+            type="button"
+            onClick={() => navigate('locations')}
+            className={`hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+              view === 'locations' ? 'text-violet-600 dark:text-cyan-400 font-semibold' : ''
+            }`}
+          >
+            Locations
+          </button>
         </nav>
 
         {/* Zone 3: 1 primary action + mobile menu trigger */}
@@ -179,6 +188,16 @@ export const Navbar: React.FC = () => {
             className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/10"
           >
             About
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              navigate('locations');
+              setMobileOpen(false);
+            }}
+            className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/10"
+          >
+            Locations &amp; Meetups
           </button>
           <div className="pt-2 border-t border-slate-200 dark:border-white/10 space-y-2">
             {user ? (
