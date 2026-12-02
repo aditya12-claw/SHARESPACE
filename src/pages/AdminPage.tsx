@@ -749,7 +749,7 @@ export const AdminPage: React.FC = () => {
             Platform Pricing Configuration (Future Monetization Architecture)
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Payments remain disabled (`paymentsEnabled: false`). Configure reference tiers for future rollout.
+            Payments are currently disabled. These INR amounts are reference prices only until a payment gateway is verified.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
@@ -770,7 +770,7 @@ export const AdminPage: React.FC = () => {
             </div>
             <div>
               <label htmlFor="set-feat" className="block font-medium mb-1">
-                Featured Listing Fee ($)
+                Featured Listing Fee (₹, one-time)
               </label>
               <input
                 id="set-feat"
@@ -786,7 +786,7 @@ export const AdminPage: React.FC = () => {
             </div>
             <div>
               <label htmlFor="set-biz" className="block font-medium mb-1">
-                Business Subscription ($/mo)
+                Business Subscription (₹/month)
               </label>
               <input
                 id="set-biz"
@@ -802,7 +802,7 @@ export const AdminPage: React.FC = () => {
             </div>
             <div>
               <label htmlFor="set-inst" className="block font-medium mb-1">
-                Institutional Partnership ($/yr)
+                Institutional Partnership (₹/year)
               </label>
               <input
                 id="set-inst"
