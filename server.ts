@@ -59,7 +59,7 @@ export const app = express();
 
 function isProductionRuntime(): boolean {
   return (
-    isProductionRuntime() ||
+    String(process.env.NODE_ENV || '').toLowerCase() === 'production' ||
     String(process.env.RAILWAY_ENVIRONMENT || '').toLowerCase() === 'production'
   );
 }
