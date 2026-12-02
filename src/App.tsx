@@ -172,7 +172,7 @@ const AppShell: React.FC = () => {
           Live Supabase Connected · PostgreSQL + RLS active · Reference pricing only (no live payments)
         </div>
       )}
-      <div className="flex-1">{renderView()}</div>
+      <main id="main-content" className="flex-1" tabIndex={-1}>{renderView()}</main>
       <Footer />
       <ToastContainer />
     </div>
