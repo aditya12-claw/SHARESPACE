@@ -56,6 +56,14 @@ if (!fs.existsSync(UPLOAD_DIR)) {
 }
 
 export const app = express();
+
+function isProductionRuntime(): boolean {
+  return (
+    isProductionRuntime() ||
+    String(process.env.RAILWAY_ENVIRONMENT || '').toLowerCase() === 'production'
+  );
+}
+
 app.set('trust proxy', true);
 app.use(express.json({ limit: '4mb' }));
 
@@ -269,7 +277,7 @@ const signupSchema = z.object({
 });
 
 app.post('/api/auth/signup', (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (isProductionRuntime()) {
     res.status(503).json({
       error: 'Public registration is temporarily paused until production email verification is configured.',
     });
@@ -363,7 +371,7 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 app.post('/api/auth/demo-login', (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (isProductionRuntime()) {
     res.status(403).json({ error: 'Demo login is disabled.' });
     return;
   }
@@ -405,7 +413,7 @@ app.get('/api/auth/me', (req: AuthedRequest, res) => {
 });
 
 app.post('/api/auth/forgot-password', (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (isProductionRuntime()) {
     res.status(503).json({ error: 'Password-reset email delivery is not configured for production yet.' });
     return;
   }
@@ -428,7 +436,7 @@ app.post('/api/auth/forgot-password', (req, res) => {
 });
 
 app.post('/api/auth/reset-password', (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (isProductionRuntime()) {
     res.status(503).json({ error: 'Local demo password resets are disabled in production.' });
     return;
   }
@@ -457,7 +465,7 @@ app.post('/api/auth/reset-password', (req, res) => {
 });
 
 app.post('/api/auth/verify-email', requireAuth, (req: AuthedRequest, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (isProductionRuntime()) {
     res.status(503).json({ error: 'Local preview email tokens are disabled in production.' });
     return;
   }
@@ -491,7 +499,7 @@ app.post('/api/auth/verify-email', requireAuth, (req: AuthedRequest, res) => {
 });
 
 app.post('/api/auth/verify-phone', requireAuth, (req: AuthedRequest, res) => {
-  if (process.env.NODE_ENV === 'production') {
+  if (isProductionRuntime()) {
     res.status(503).json({ error: 'Phone verification is not available until a production SMS provider is configured.' });
     return;
   }
@@ -2105,7 +2113,7 @@ app.post('/api/maps/meetup-spots', async (req, res) => {
 
 async function startServer() {
   const PORT = Number(process.env.PORT || 3000);
-  if (process.env.NODE_ENV !== 'production') {
+  if (!isProductionRuntime()) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
