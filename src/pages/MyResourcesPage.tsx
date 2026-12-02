@@ -6,6 +6,7 @@ import { resourcesService, storageService } from '../lib/supabaseServices';
 import { WorkspaceLayout } from '../components/WorkspaceLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResourceVisual } from '../components/ResourceVisual';
+import { FeaturedListingPayment } from '../components/FeaturedListingPayment';
 import { isValidIsoDateString } from '../shared/bookingRules';
 import { formatINR } from '../shared/currency';
 import { RESOURCE_CATEGORIES } from '../shared/types';
@@ -139,6 +140,16 @@ export const MyResourcesPage: React.FC = () => {
                 <p className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {item.generalLocation} · Views: {item.viewCount}
                 </p>
+                <FeaturedListingPayment
+                  resourceId={item.id}
+                  resourceTitle={item.title}
+                  resourceStatus={item.status}
+                  isFeatured={item.isFeatured}
+                  onSuccess={async () => {
+                    await loadMine();
+                    await refreshAll();
+                  }}
+                />
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button

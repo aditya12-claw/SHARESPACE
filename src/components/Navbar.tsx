@@ -60,6 +60,19 @@ export const Navbar: React.FC = () => {
           >
             Requests
           </button>
+          <a
+            href="/demand-radar"
+            onClick={(event) => {
+              event.preventDefault();
+              navigate('demand-radar');
+              setMobileOpen(false);
+            }}
+            className={`hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0 ${
+              view === 'demand-radar' ? 'text-violet-600 dark:text-cyan-400 font-semibold' : ''
+            }`}
+          >
+            Demand Radar
+          </a>
           <button
             type="button"
             onClick={() => navigate('how-it-works')}
@@ -178,6 +191,17 @@ export const Navbar: React.FC = () => {
           >
             Request Board & Demand Radar
           </button>
+          <a
+            href="/demand-radar"
+            onClick={(event) => {
+              event.preventDefault();
+              navigate('demand-radar');
+              setMobileOpen(false);
+            }}
+            className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/10"
+          >
+            Demand Radar
+          </a>
           <button
             type="button"
             onClick={() => {

@@ -328,6 +328,25 @@ export const settingsService = {
 
 // ---------- RESOURCES SERVICE ----------
 
+async function fetchPaidFeaturedResourceIds(): Promise<Set<string>> {
+  try {
+    const response = await fetch('/api/payments/featured-listings', {
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) return new Set();
+    const payload = (await response.json()) as { resourceIds?: unknown[] };
+    return new Set((payload.resourceIds || []).map((id) => String(id)));
+  } catch {
+    return new Set();
+  }
+}
+
+function applyPaidFeaturedFlag(resource: ResourceListing, paidIds: Set<string>): ResourceListing {
+  return paidIds.has(resource.id) && !resource.isFeatured
+    ? { ...resource, isFeatured: true }
+    : resource;
+}
+
 export const resourcesService = {
   async listActive(blockedOwnerIds: string[] = []): Promise<SupabaseServiceResult<ResourceListing[]>> {
     const ctx = requireClient();
@@ -348,14 +367,15 @@ export const resourcesService = {
 
     const blockedSet = new Set(blockedOwnerIds);
     const rows = (data || []).filter((r) => !blockedSet.has(String(r.owner_id)));
-    const profilesMap = await fetchPublicProfilesMap(
-      ctx.client,
-      rows.map((r) => String(r.owner_id))
-    );
-
+    const [profilesMap, paidFeaturedIds] = await Promise.all([
+      fetchPublicProfilesMap(ctx.client, rows.map((r) => String(r.owner_id))),
+      fetchPaidFeaturedResourceIds(),
+    ]);
     return {
       ok: true,
-      data: rows.map((row) => mapResourceRow(row, profilesMap)),
+      data: rows
+        .map((row) => applyPaidFeaturedFlag(mapResourceRow(row, profilesMap), paidFeaturedIds))
+        .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured)),
       error: null,
     };
   },
@@ -376,10 +396,13 @@ export const resourcesService = {
       .order('created_at', { ascending: false });
 
     if (error) return { ok: false, data: null, error: error.message };
-    const profilesMap = await fetchPublicProfilesMap(ctx.client, [ownerId]);
+    const [profilesMap, paidFeaturedIds] = await Promise.all([
+      fetchPublicProfilesMap(ctx.client, [ownerId]),
+      fetchPaidFeaturedResourceIds(),
+    ]);
     return {
       ok: true,
-      data: (data || []).map((row) => mapResourceRow(row, profilesMap)),
+      data: (data || []).map((row) => applyPaidFeaturedFlag(mapResourceRow(row, profilesMap), paidFeaturedIds)),
       error: null,
     };
   },
@@ -399,8 +422,15 @@ export const resourcesService = {
       .single();
 
     if (error || !data) return { ok: false, data: null, error: error?.message || 'Resource not found' };
-    const profilesMap = await fetchPublicProfilesMap(ctx.client, [String(data.owner_id)]);
-    return { ok: true, data: mapResourceRow(data, profilesMap), error: null };
+    const [profilesMap, paidFeaturedIds] = await Promise.all([
+      fetchPublicProfilesMap(ctx.client, [String(data.owner_id)]),
+      fetchPaidFeaturedResourceIds(),
+    ]);
+    return {
+      ok: true,
+      data: applyPaidFeaturedFlag(mapResourceRow(data, profilesMap), paidFeaturedIds),
+      error: null,
+    };
   },
 
   async getDetail(resourceId: string): Promise<
