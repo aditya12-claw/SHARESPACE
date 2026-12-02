@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import { useApp } from '../context/AppContext';
 const HeroScene3D = React.lazy(() =>
   import('../components/HeroScene3D').then((module) => ({ default: module.HeroScene3D }))
@@ -42,11 +41,7 @@ export const HomePage: React.FC = () => {
       <section className="relative pt-10 lg:pt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35 }}
-              className="lg:col-span-5 space-y-6"
+            <div className="lg:col-span-5 space-y-6">
             >
               <p className="text-xs font-medium text-violet-600 dark:text-cyan-400 tracking-wide">
                 Community &amp; Campus Resource Marketplace
@@ -112,7 +107,7 @@ export const HomePage: React.FC = () => {
                   </p>
                 </div>
               </div>
-            </motion.div>
+            </div>
 
             <div className="lg:col-span-7">
               {showInteractivePreview ? (
