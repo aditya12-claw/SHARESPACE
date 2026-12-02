@@ -201,6 +201,42 @@ export const RequestsBoardPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <section className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0D1424] p-6 sm:p-7 space-y-5">
+        <div className="max-w-3xl space-y-2">
+          <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+            How community borrowing requests work
+          </h2>
+          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            Use the SHARESPACE request board when you need an item for a short period but cannot find a suitable listing yet. A clear request helps nearby students, neighbours and campus members understand what you need.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <article className="space-y-2">
+            <h3 className="font-semibold text-sm text-slate-900 dark:text-white">1. Describe the item</h3>
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              Choose a category and explain the item, intended use and condition you would accept. Add a city or campus area rather than a private home address.
+            </p>
+          </article>
+          <article className="space-y-2">
+            <h3 className="font-semibold text-sm text-slate-900 dark:text-white">2. Set dates and budget</h3>
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              Enter the dates you need it, how urgent the request is and your maximum daily budget. You can also say that you only want free-to-borrow items.
+            </p>
+          </article>
+          <article className="space-y-2">
+            <h3 className="font-semibold text-sm text-slate-900 dark:text-white">3. Review possible matches</h3>
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              Check the suggested listings and their availability before contacting an owner. Confirm item condition, deposit expectations and a safe public handover point before agreeing.
+            </p>
+          </article>
+        </div>
+
+        <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-white/10 pt-4">
+          Safety reminder: keep exact addresses, identity documents and sensitive contact details private. Arrange handovers in a public, well-lit place and report suspicious requests or listings.
+        </p>
+      </section>
     </div>
   );
 };
