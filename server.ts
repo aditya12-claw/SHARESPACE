@@ -521,7 +521,7 @@ app.get('/api/payments/config', (_req, res) => {
 
 app.get('/api/payments/featured-listings', (_req, res) => {
   const rows = db.prepare(
-    "SELECT DISTINCT resource_id FROM paid_listing_entitlements WHERE status = 'active' AND expires_at > datetime('now')"
+    "SELECT DISTINCT resource_id FROM paid_listing_entitlements WHERE status = 'active' AND julianday(expires_at) > julianday('now')"
   ).all() as { resource_id: string }[];
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.json({ resourceIds: rows.map((row) => row.resource_id) });
