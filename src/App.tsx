@@ -3,38 +3,49 @@ import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ToastContainer } from './components/ToastContainer';
-import { HomePage } from './pages/HomePage';
-import { ExplorePage } from './pages/ExplorePage';
-import { ResourceDetailPage } from './pages/ResourceDetailPage';
-import {
-  AboutPage,
-  CategoriesPage,
-  FaqPage,
-  GuidelinesPage,
-  HowItWorksPage,
-  PrivacyPage,
-  SafetyPage,
-  TermsPage,
-} from './pages/InfoPages';
-import {
-  ForgotPasswordPage,
-  LoginPage,
-  ResetPasswordPage,
-  SignupPage,
-} from './pages/AuthPages';
-import { DashboardPage } from './pages/DashboardPage';
-import { MyResourcesPage, ResourceFormPage } from './pages/MyResourcesPage';
-import {
-  CreateRequestPage,
-  DemandRadarPage,
-  RequestDetailPage,
-  RequestsBoardPage,
-} from './pages/RequestsAndRadarPages';
-import { BookingDetailPage, BookingsListPage } from './pages/BookingsPages';
-import { FavoritesPage, MessagesPage, NotificationsPage } from './pages/CommunicationPages';
-import { EditProfilePage, ProfilePage, SettingsPage } from './pages/ProfileAndSettingsPages';
-import { AdminPage } from './pages/AdminPage';
-import { ContactPage, LocationsPage, PricingPage } from './pages/ContactLocationsPages';
+// Load workspace screens on demand so the homepage does not download every route's code.
+const HomePage = React.lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
+const ExplorePage = React.lazy(() => import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage })));
+const ResourceDetailPage = React.lazy(() => import('./pages/ResourceDetailPage').then((m) => ({ default: m.ResourceDetailPage })));
+
+const AboutPage = React.lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.AboutPage })));
+const CategoriesPage = React.lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.CategoriesPage })));
+const FaqPage = React.lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.FaqPage })));
+const GuidelinesPage = React.lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.GuidelinesPage })));
+const HowItWorksPage = React.lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.HowItWorksPage })));
+const PrivacyPage = React.lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.PrivacyPage })));
+const SafetyPage = React.lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.SafetyPage })));
+const TermsPage = React.lazy(() => import('./pages/InfoPages').then((m) => ({ default: m.TermsPage })));
+
+const ForgotPasswordPage = React.lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.ForgotPasswordPage })));
+const LoginPage = React.lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.LoginPage })));
+const ResetPasswordPage = React.lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.ResetPasswordPage })));
+const SignupPage = React.lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.SignupPage })));
+
+const DashboardPage = React.lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const MyResourcesPage = React.lazy(() => import('./pages/MyResourcesPage').then((m) => ({ default: m.MyResourcesPage })));
+const ResourceFormPage = React.lazy(() => import('./pages/MyResourcesPage').then((m) => ({ default: m.ResourceFormPage })));
+
+const CreateRequestPage = React.lazy(() => import('./pages/RequestsAndRadarPages').then((m) => ({ default: m.CreateRequestPage })));
+const DemandRadarPage = React.lazy(() => import('./pages/RequestsAndRadarPages').then((m) => ({ default: m.DemandRadarPage })));
+const RequestDetailPage = React.lazy(() => import('./pages/RequestsAndRadarPages').then((m) => ({ default: m.RequestDetailPage })));
+const RequestsBoardPage = React.lazy(() => import('./pages/RequestsAndRadarPages').then((m) => ({ default: m.RequestsBoardPage })));
+
+const BookingDetailPage = React.lazy(() => import('./pages/BookingsPages').then((m) => ({ default: m.BookingDetailPage })));
+const BookingsListPage = React.lazy(() => import('./pages/BookingsPages').then((m) => ({ default: m.BookingsListPage })));
+
+const FavoritesPage = React.lazy(() => import('./pages/CommunicationPages').then((m) => ({ default: m.FavoritesPage })));
+const MessagesPage = React.lazy(() => import('./pages/CommunicationPages').then((m) => ({ default: m.MessagesPage })));
+const NotificationsPage = React.lazy(() => import('./pages/CommunicationPages').then((m) => ({ default: m.NotificationsPage })));
+
+const EditProfilePage = React.lazy(() => import('./pages/ProfileAndSettingsPages').then((m) => ({ default: m.EditProfilePage })));
+const ProfilePage = React.lazy(() => import('./pages/ProfileAndSettingsPages').then((m) => ({ default: m.ProfilePage })));
+const SettingsPage = React.lazy(() => import('./pages/ProfileAndSettingsPages').then((m) => ({ default: m.SettingsPage })));
+
+const AdminPage = React.lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const ContactPage = React.lazy(() => import('./pages/ContactLocationsPages').then((m) => ({ default: m.ContactPage })));
+const LocationsPage = React.lazy(() => import('./pages/ContactLocationsPages').then((m) => ({ default: m.LocationsPage })));
+const PricingPage = React.lazy(() => import('./pages/ContactLocationsPages').then((m) => ({ default: m.PricingPage })));
 
 const PUBLIC_PAGE_META: Partial<Record<string, { title: string; description: string; indexable: boolean }>> = {
   home: {
@@ -326,7 +337,21 @@ const AppShell: React.FC = () => {
           Live Supabase Connected · PostgreSQL + RLS active · Reference pricing only (no live payments)
         </div>
       )}
-      <main id="main-content" className="flex-1" tabIndex={-1}>{renderView()}</main>
+      <main id="main-content" className="flex-1" tabIndex={-1}>
+        <React.Suspense
+          fallback={
+            <div
+              className="min-h-[45vh] flex items-center justify-center px-4 text-sm text-slate-500 dark:text-slate-400"
+              role="status"
+              aria-live="polite"
+            >
+              Loading SHARESPACE…
+            </div>
+          }
+        >
+          {renderView()}
+        </React.Suspense>
+      </main>
       <Footer />
       <ToastContainer />
     </div>
