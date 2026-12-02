@@ -43,6 +43,7 @@ export type AppView =
   | 'about'
   | 'contact'
   | 'locations'
+  | 'pricing'
   | 'faq'
   | 'guidelines'
   | 'safety'
@@ -79,6 +80,7 @@ const VALID_VIEWS = new Set<string>([
   'about',
   'contact',
   'locations',
+  'pricing',
   'faq',
   'guidelines',
   'safety',
