@@ -2121,8 +2121,13 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
+    app.use('/api', (_req, res) => {
+      res.status(404).json({ error: 'API endpoint not found.' });
+    });
     app.use(express.static(distDir));
-    app.get('/{*path}', (_req, res) => {
+    // Express 4 route patterns do not support Express 5's named wildcard syntax.
+    // A RegExp fallback serves the SPA shell for direct public URLs such as /pricing.
+    app.get(/.*/, (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
