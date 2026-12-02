@@ -38,6 +38,7 @@ import {
 import { RESOURCE_CATEGORIES } from './src/shared/types';
 import type { BookingStatus, ReportCategory, RestrictionLevel, UserProfile } from './src/shared/types';
 import {
+  createSupabaseServerUserClient,
   extractVerifiedSessionToken,
   getServerSupabaseStatus,
   signSessionToken,
@@ -65,6 +66,16 @@ function isProductionRuntime(): boolean {
 }
 
 app.set('trust proxy', true);
+
+// Razorpay signs the exact raw request body. Register this before express.json().
+app.post(
+  '/webhooks/razorpay',
+  express.raw({ type: 'application/json', limit: '1mb' }),
+  (req, res, next) => {
+    void handleRazorpayWebhook(req, res).catch(next);
+  }
+);
+
 app.use(express.json({ limit: '4mb' }));
 
 // Verify Origin/X-Requested-With on cookie-authenticated mutations
@@ -260,6 +271,426 @@ app.get('/api/health', (_req, res) => {
     backups: getBackupStatus(),
     settings: getPlatformSettings(),
   });
+});
+
+
+const FEATURED_LISTING_AMOUNT_PAISE = 4900;
+const FEATURED_LISTING_DURATION_DAYS = 7;
+const FEATURED_LISTING_PLAN = 'featured_listing_7d';
+
+interface RazorpayCredentials {
+  keyId: string;
+  keySecret: string;
+  webhookSecret: string;
+}
+
+function getRazorpayCredentials(): RazorpayCredentials | null {
+  const keyId = String(process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const webhookSecret = String(process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+  if (!keyId || !keySecret || !webhookSecret) return null;
+  return { keyId, keySecret, webhookSecret };
+}
+
+function isFeaturedPaymentsEnabled(): boolean {
+  return String(process.env.PAYMENTS_ENABLED || '').toLowerCase() === 'true'
+    && Boolean(getRazorpayCredentials());
+}
+
+async function fetchRazorpayApi(
+  endpoint: string,
+  credentials: RazorpayCredentials,
+  method: 'GET' | 'POST',
+  body?: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  const authorization = Buffer.from(credentials.keyId + ':' + credentials.keySecret).toString('base64');
+  const response = await fetch('https://api.razorpay.com/v1' + endpoint, {
+    method,
+    headers: {
+      Authorization: 'Basic ' + authorization,
+      Accept: 'application/json',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(15000),
+  });
+  const raw = await response.text();
+  let payload: Record<string, unknown> = {};
+  if (raw) {
+    try {
+      payload = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      payload = {};
+    }
+  }
+  if (!response.ok) throw new Error('Payment provider request failed.');
+  return payload;
+}
+
+async function getSupabasePaymentContext(req: express.Request) {
+  const authorization = String(req.headers.authorization || '');
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  const accessToken = match?.[1]?.trim() || '';
+  if (!accessToken) {
+    return { ok: false as const, status: 401, error: 'Sign in with a verified SHARESPACE account first.' };
+  }
+
+  const client = createSupabaseServerUserClient(accessToken);
+  if (!client) {
+    return { ok: false as const, status: 503, error: 'The secure account service is not configured.' };
+  }
+
+  const { data, error } = await client.auth.getUser(accessToken);
+  if (error || !data.user) {
+    return { ok: false as const, status: 401, error: 'Your session is invalid or expired. Please sign in again.' };
+  }
+  if (!data.user.email_confirmed_at) {
+    return { ok: false as const, status: 403, error: 'Verify your email before purchasing a listing boost.' };
+  }
+
+  const { data: profile, error: profileError } = await client
+    .from('profiles')
+    .select('is_suspended, restriction_level')
+    .eq('id', data.user.id)
+    .maybeSingle();
+  if (profileError || !profile) {
+    return { ok: false as const, status: 403, error: 'Your member profile is not ready for purchases.' };
+  }
+  if (profile.is_suspended || ['restricted', 'suspended'].includes(String(profile.restriction_level))) {
+    return { ok: false as const, status: 403, error: 'This account is currently restricted from purchases.' };
+  }
+
+  return { ok: true as const, client, user: data.user };
+}
+
+function grantPaidListingEntitlement(
+  localOrderId: string,
+  paymentId: string,
+  webhookEvent?: { id: string; type: string }
+): { expiresAt: string; alreadyPaid: boolean } {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (webhookEvent) {
+      const seen = db.prepare('SELECT event_id FROM payment_webhook_events WHERE event_id = ?')
+        .get(webhookEvent.id);
+      if (seen) {
+        const prior = db.prepare('SELECT expires_at FROM paid_listing_entitlements WHERE order_id = ?')
+          .get(localOrderId) as { expires_at: string } | undefined;
+        db.exec('COMMIT');
+        return { expiresAt: prior?.expires_at || '', alreadyPaid: true };
+      }
+    }
+
+    const order = db.prepare('SELECT * FROM payment_orders WHERE id = ?')
+      .get(localOrderId) as Record<string, unknown> | undefined;
+    if (!order) throw new Error('Payment order not found.');
+    if (Number(order.amount_paise) !== FEATURED_LISTING_AMOUNT_PAISE || order.currency !== 'INR') {
+      throw new Error('Payment order amount or currency does not match.');
+    }
+
+    if (order.status === 'paid') {
+      if (String(order.razorpay_payment_id || '') !== paymentId) {
+        throw new Error('This order has already been paid with another payment.');
+      }
+      if (webhookEvent) {
+        db.prepare('INSERT OR IGNORE INTO payment_webhook_events (event_id, event_type) VALUES (?, ?)')
+          .run(webhookEvent.id, webhookEvent.type);
+      }
+      const prior = db.prepare('SELECT expires_at FROM paid_listing_entitlements WHERE order_id = ?')
+        .get(localOrderId) as { expires_at: string } | undefined;
+      db.exec('COMMIT');
+      return { expiresAt: prior?.expires_at || '', alreadyPaid: true };
+    }
+    if (order.status !== 'created') throw new Error('This payment order is no longer active.');
+
+    const existing = db.prepare(
+      "SELECT expires_at FROM paid_listing_entitlements WHERE resource_id = ? AND status = 'active'"
+    ).get(String(order.resource_id)) as { expires_at: string } | undefined;
+    const oldExpiry = existing ? Date.parse(existing.expires_at) : 0;
+    const nextStart = Math.max(Date.now(), Number.isFinite(oldExpiry) ? oldExpiry : 0);
+    const startsAt = new Date(nextStart).toISOString();
+    const expiresAt = new Date(nextStart + FEATURED_LISTING_DURATION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+    const updated = db.prepare(
+      "UPDATE payment_orders SET status = 'paid', razorpay_payment_id = ?, paid_at = datetime('now') WHERE id = ? AND status = 'created'"
+    ).run(paymentId, localOrderId);
+    if (Number(updated.changes) !== 1) throw new Error('Payment order state changed. Please retry.');
+
+    db.prepare(
+      "INSERT INTO paid_listing_entitlements (id, resource_id, user_id, order_id, starts_at, expires_at, status) " +
+      "VALUES (?, ?, ?, ?, ?, ?, 'active') " +
+      "ON CONFLICT(resource_id) DO UPDATE SET user_id = excluded.user_id, order_id = excluded.order_id, " +
+      "starts_at = excluded.starts_at, expires_at = excluded.expires_at, status = 'active'"
+    ).run(
+      'feature-' + crypto.randomUUID(),
+      String(order.resource_id),
+      String(order.user_id),
+      localOrderId,
+      startsAt,
+      expiresAt
+    );
+
+    if (webhookEvent) {
+      db.prepare('INSERT OR IGNORE INTO payment_webhook_events (event_id, event_type) VALUES (?, ?)')
+        .run(webhookEvent.id, webhookEvent.type);
+    }
+    db.exec('COMMIT');
+    return { expiresAt, alreadyPaid: false };
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // The transaction may already have rolled back.
+    }
+    throw error;
+  }
+}
+
+async function handleRazorpayWebhook(req: express.Request, res: express.Response): Promise<void> {
+  const credentials = getRazorpayCredentials();
+  if (!credentials) {
+    res.status(503).json({ error: 'Payment webhooks are not configured.' });
+    return;
+  }
+  if (!Buffer.isBuffer(req.body)) {
+    res.status(400).json({ error: 'Expected a raw JSON webhook body.' });
+    return;
+  }
+
+  const signature = String(req.headers['x-razorpay-signature'] || '');
+  const expected = crypto.createHmac('sha256', credentials.webhookSecret).update(req.body).digest('hex');
+  const receivedBytes = Buffer.from(signature, 'hex');
+  const expectedBytes = Buffer.from(expected, 'hex');
+  if (!signature || receivedBytes.length !== expectedBytes.length || !crypto.timingSafeEqual(receivedBytes, expectedBytes)) {
+    res.status(400).json({ error: 'Invalid webhook signature.' });
+    return;
+  }
+
+  let event: Record<string, any>;
+  try {
+    event = JSON.parse(req.body.toString('utf8')) as Record<string, any>;
+  } catch {
+    res.status(400).json({ error: 'Invalid webhook JSON.' });
+    return;
+  }
+
+  const eventType = String(event.event || '');
+  const eventId = String(req.headers['x-razorpay-event-id'] || '').trim()
+    || crypto.createHash('sha256').update(req.body).digest('hex');
+
+  if (eventType !== 'payment.captured') {
+    res.status(200).json({ ok: true, ignored: true });
+    return;
+  }
+
+  const payment = event.payload?.payment?.entity;
+  const providerOrderId = String(payment?.order_id || '');
+  const paymentId = String(payment?.id || '');
+  if (!providerOrderId || !paymentId || payment?.status !== 'captured'
+      || Number(payment?.amount) !== FEATURED_LISTING_AMOUNT_PAISE
+      || String(payment?.currency) !== 'INR') {
+    res.status(400).json({ error: 'Webhook payment details are invalid.' });
+    return;
+  }
+
+  const order = db.prepare('SELECT id FROM payment_orders WHERE razorpay_order_id = ?')
+    .get(providerOrderId) as { id: string } | undefined;
+  if (!order) {
+    res.status(200).json({ ok: true, ignored: true });
+    return;
+  }
+
+  try {
+    grantPaidListingEntitlement(order.id, paymentId, { id: eventId, type: eventType });
+    res.status(200).json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'Payment event could not be processed. Please retry.' });
+  }
+}
+
+app.get('/api/payments/config', (_req, res) => {
+  const enabled = isFeaturedPaymentsEnabled();
+  res.json({
+    enabled,
+    amount: FEATURED_LISTING_AMOUNT_PAISE,
+    currency: 'INR',
+    durationDays: FEATURED_LISTING_DURATION_DAYS,
+    ...(enabled ? { keyId: getRazorpayCredentials()!.keyId } : {}),
+  });
+});
+
+app.get('/api/payments/featured-listings', (_req, res) => {
+  const rows = db.prepare(
+    "SELECT DISTINCT resource_id FROM paid_listing_entitlements WHERE status = 'active' AND expires_at > datetime('now')"
+  ).all() as { resource_id: string }[];
+  res.setHeader('Cache-Control', 'public, max-age=60');
+  res.json({ resourceIds: rows.map((row) => row.resource_id) });
+});
+
+app.post('/api/payments/razorpay/order', async (req, res) => {
+  if (!isFeaturedPaymentsEnabled()) {
+    res.status(503).json({ error: 'Featured listing payments are not open yet.' });
+    return;
+  }
+  if (!checkAuthRateLimit(req.ip || 'unknown')) {
+    res.status(429).json({ error: 'Too many payment attempts. Please try again shortly.' });
+    return;
+  }
+  const parsed = z.object({ resourceId: z.string().min(8).max(80) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'A valid resource listing is required.' });
+    return;
+  }
+
+  try {
+    const auth = await getSupabasePaymentContext(req);
+    if (!auth.ok) {
+      res.status(auth.status).json({ error: auth.error });
+      return;
+    }
+    const { data: resource, error: resourceError } = await auth.client
+      .from('resources')
+      .select('id, owner_id, status, is_demo')
+      .eq('id', parsed.data.resourceId)
+      .eq('owner_id', auth.user.id)
+      .maybeSingle();
+    if (resourceError || !resource || resource.status !== 'active' || resource.is_demo) {
+      res.status(404).json({ error: 'Only your own active, real listings can be featured.' });
+      return;
+    }
+
+    const credentials = getRazorpayCredentials()!;
+    const localOrderId = crypto.randomUUID();
+    const receipt = 'ss_' + localOrderId.replace(/-/g, '').slice(0, 24);
+    const providerOrder = await fetchRazorpayApi('/orders', credentials, 'POST', {
+      amount: FEATURED_LISTING_AMOUNT_PAISE,
+      currency: 'INR',
+      receipt,
+      notes: {
+        product: FEATURED_LISTING_PLAN,
+        resource_id: String(resource.id),
+        member_id: auth.user.id,
+      },
+    });
+    if (typeof providerOrder.id !== 'string'
+        || Number(providerOrder.amount) !== FEATURED_LISTING_AMOUNT_PAISE
+        || String(providerOrder.currency) !== 'INR') {
+      throw new Error('The payment provider returned an invalid order.');
+    }
+
+    db.prepare(
+      "INSERT INTO payment_orders (id, user_id, resource_id, razorpay_order_id, amount_paise, currency, plan, status) " +
+      "VALUES (?, ?, ?, ?, ?, 'INR', ?, 'created')"
+    ).run(
+      localOrderId,
+      auth.user.id,
+      String(resource.id),
+      providerOrder.id,
+      FEATURED_LISTING_AMOUNT_PAISE,
+      FEATURED_LISTING_PLAN
+    );
+
+    res.status(201).json({
+      id: providerOrder.id,
+      amount: FEATURED_LISTING_AMOUNT_PAISE,
+      currency: 'INR',
+      keyId: credentials.keyId,
+      name: 'SHARESPACE',
+      description: '7-day Featured Listing: ' + String(resource.id),
+    });
+  } catch (error) {
+    console.error('Featured listing order creation failed:', error instanceof Error ? error.message : 'unknown error');
+    res.status(502).json({ error: 'Unable to start checkout right now. Please try again later.' });
+  }
+});
+
+app.post('/api/payments/razorpay/verify', async (req, res) => {
+  if (!isFeaturedPaymentsEnabled()) {
+    res.status(503).json({ error: 'Featured listing payments are not open yet.' });
+    return;
+  }
+  const parsed = z.object({
+    resourceId: z.string().min(8).max(80),
+    razorpay_order_id: z.string().min(8).max(100),
+    razorpay_payment_id: z.string().min(8).max(100),
+    razorpay_signature: z.string().min(32).max(256),
+  }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Payment verification details are incomplete.' });
+    return;
+  }
+
+  try {
+    const auth = await getSupabasePaymentContext(req);
+    if (!auth.ok) {
+      res.status(auth.status).json({ error: auth.error });
+      return;
+    }
+    const { data: resource } = await auth.client
+      .from('resources')
+      .select('id, owner_id, status, is_demo')
+      .eq('id', parsed.data.resourceId)
+      .eq('owner_id', auth.user.id)
+      .maybeSingle();
+    if (!resource || resource.status !== 'active' || resource.is_demo) {
+      res.status(404).json({ error: 'The listing is not eligible for a feature boost.' });
+      return;
+    }
+
+    const localOrder = db.prepare(
+      'SELECT * FROM payment_orders WHERE razorpay_order_id = ? AND resource_id = ? AND user_id = ?'
+    ).get(parsed.data.razorpay_order_id, parsed.data.resourceId, auth.user.id) as
+      | Record<string, unknown>
+      | undefined;
+    if (!localOrder) {
+      res.status(404).json({ error: 'The payment order could not be found.' });
+      return;
+    }
+    if (Number(localOrder.amount_paise) !== FEATURED_LISTING_AMOUNT_PAISE
+        || localOrder.currency !== 'INR'
+        || localOrder.plan !== FEATURED_LISTING_PLAN) {
+      res.status(400).json({ error: 'The payment order amount does not match this feature.' });
+      return;
+    }
+
+    const credentials = getRazorpayCredentials()!;
+    const expectedSignature = crypto.createHmac('sha256', credentials.keySecret)
+      .update(parsed.data.razorpay_order_id + '|' + parsed.data.razorpay_payment_id)
+      .digest('hex');
+    const receivedBytes = Buffer.from(parsed.data.razorpay_signature, 'hex');
+    const expectedBytes = Buffer.from(expectedSignature, 'hex');
+    if (receivedBytes.length !== expectedBytes.length
+        || !crypto.timingSafeEqual(receivedBytes, expectedBytes)) {
+      res.status(400).json({ error: 'Payment signature verification failed.' });
+      return;
+    }
+
+    const [payment, providerOrder] = await Promise.all([
+      fetchRazorpayApi('/payments/' + encodeURIComponent(parsed.data.razorpay_payment_id), credentials, 'GET'),
+      fetchRazorpayApi('/orders/' + encodeURIComponent(parsed.data.razorpay_order_id), credentials, 'GET'),
+    ]);
+    if (
+      payment.status !== 'captured' ||
+      String(payment.order_id) !== parsed.data.razorpay_order_id ||
+      Number(payment.amount) !== FEATURED_LISTING_AMOUNT_PAISE ||
+      String(payment.currency) !== 'INR' ||
+      providerOrder.status !== 'paid'
+    ) {
+      res.status(409).json({ error: 'Payment has not been captured yet. No listing boost was applied.' });
+      return;
+    }
+
+    const entitlement = grantPaidListingEntitlement(String(localOrder.id), parsed.data.razorpay_payment_id);
+    res.json({
+      ok: true,
+      alreadyPaid: entitlement.alreadyPaid,
+      expiresAt: entitlement.expiresAt,
+      resourceId: parsed.data.resourceId,
+    });
+  } catch (error) {
+    console.error('Featured listing payment verification failed:', error instanceof Error ? error.message : 'unknown error');
+    res.status(502).json({ error: 'We could not verify the payment yet. Please contact support before paying again.' });
+  }
 });
 
 // ---------- AUTH ROUTES ----------
