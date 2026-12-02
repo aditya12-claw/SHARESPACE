@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, History, Shield, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiFetch } from '../lib/api';
-import { adminSupabaseService } from '../lib/supabaseServices';
+import { adminSupabaseService, earlyAccessService } from '../lib/supabaseServices';
+import type { EarlyAccessSignupSummary } from '../lib/supabaseServices';
 import { WorkspaceLayout } from '../components/WorkspaceLayout';
 import { VerificationBadges } from '../components/TrustSafetyComponents';
 import type {
@@ -55,7 +56,7 @@ interface AdminOverviewData {
   settings: PlatformSettings;
 }
 
-type AdminTab = 'analytics' | 'users' | 'resources' | 'requests' | 'bookings' | 'moderation' | 'settings';
+type AdminTab = 'analytics' | 'users' | 'resources' | 'requests' | 'bookings' | 'moderation' | 'early-access' | 'settings';
 type ModerationFilter = 'all' | 'user' | 'listing' | 'dispute' | 'reviews' | 'history';
 
 export const AdminPage: React.FC = () => {
@@ -66,6 +67,7 @@ export const AdminPage: React.FC = () => {
   const [modFilter, setModFilter] = useState<ModerationFilter>('all');
   const [adminNotesById, setAdminNotesById] = useState<Record<string, string>>({});
   const [settingsDraft, setSettingsDraft] = useState<PlatformSettings | null>(null);
+  const [earlyAccessSignups, setEarlyAccessSignups] = useState<EarlyAccessSignupSummary[]>([]);
 
   const loadOverview = async () => {
     try {
@@ -81,6 +83,8 @@ export const AdminPage: React.FC = () => {
         }
         setData(res.data);
         setSettingsDraft(res.data.settings);
+        const waitlist = await earlyAccessService.listForAdmin();
+        setEarlyAccessSignups(waitlist.ok && waitlist.data ? waitlist.data : []);
         setError(null);
         return;
       }
@@ -88,6 +92,7 @@ export const AdminPage: React.FC = () => {
       const res = await apiFetch<AdminOverviewData>('/api/admin/overview');
       setData(res);
       setSettingsDraft(res.settings);
+      setEarlyAccessSignups([]);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Admin authorization required.');
@@ -296,6 +301,7 @@ export const AdminPage: React.FC = () => {
             ['requests', `Requests (${data.requests.length})`],
             ['bookings', `Bookings (${data.bookings.length})`],
             ['moderation', `Reports & Reviews (${data.analytics.openReportsCount})`],
+            ['early-access', `Early Access (${earlyAccessSignups.length})`],
             ['settings', 'Settings'],
           ] as [AdminTab, string][]
         ).map(([id, label]) => (
@@ -838,6 +844,49 @@ export const AdminPage: React.FC = () => {
             Save Configuration
           </button>
         </form>
+      )}
+
+      {tab === 'early-access' && (
+        <section className="space-y-4">
+          <div className="p-5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0D1424] space-y-1">
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+              Early Access Interest
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Private contact details from people who consented to SHARESPACE launch updates. Only administrator accounts can view this list.
+            </p>
+          </div>
+          {earlyAccessSignups.length === 0 ? (
+            <div className="p-8 rounded-xl border border-dashed border-slate-300 dark:border-white/15 text-center text-sm text-slate-500 dark:text-slate-400">
+              No early access signups yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0D1424]">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-white/5 text-slate-500 dark:text-slate-400">
+                  <tr>
+                    <th className="p-3">Email</th>
+                    <th className="p-3">City / Campus</th>
+                    <th className="p-3">Interest</th>
+                    <th className="p-3">Joined</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {earlyAccessSignups.map((signup) => (
+                    <tr key={signup.id} className="border-t border-slate-200 dark:border-white/10">
+                      <td className="p-3 font-medium text-slate-900 dark:text-white">{signup.email}</td>
+                      <td className="p-3 text-slate-600 dark:text-slate-300">{signup.cityArea}</td>
+                      <td className="p-3 capitalize text-slate-600 dark:text-slate-300">{signup.interest}</td>
+                      <td className="p-3 text-slate-500 dark:text-slate-400 tabular-nums">
+                        {new Date(signup.createdAt).toLocaleDateString('en-IN')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
     </WorkspaceLayout>
   );
