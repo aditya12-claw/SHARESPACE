@@ -6,6 +6,9 @@ import { supabaseAuth } from '../lib/supabase';
 import { profilesService } from '../lib/supabaseServices';
 import type { UserProfile } from '../shared/types';
 
+const AUTH_EMAIL_ENABLED = import.meta.env.VITE_AUTH_EMAIL_ENABLED === 'true';
+const PUBLIC_SIGNUP_ENABLED = import.meta.env.VITE_PUBLIC_SIGNUP_ENABLED === 'true';
+
 export const LoginPage: React.FC = () => {
   const {
     navigate,
@@ -49,7 +52,7 @@ export const LoginPage: React.FC = () => {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Login failed.';
-      if (supabaseConnected && message.toLowerCase().includes('not been confirmed')) {
+      if (supabaseConnected && AUTH_EMAIL_ENABLED && message.toLowerCase().includes('not been confirmed')) {
         setShowResendConfirm(true);
       }
       pushToast('error', message);
@@ -59,6 +62,10 @@ export const LoginPage: React.FC = () => {
   };
 
   const handleResendConfirmation = async () => {
+    if (!AUTH_EMAIL_ENABLED) {
+      pushToast('info', 'Email confirmation delivery is being configured. Please try again after launch setup is complete.');
+      return;
+    }
     if (!email.trim()) {
       pushToast('error', 'Enter your email address above first.');
       return;
@@ -134,13 +141,15 @@ export const LoginPage: React.FC = () => {
             />
           </div>
           <div className="flex items-center justify-between text-xs">
-            <button
-              type="button"
-              onClick={() => navigate('forgot-password')}
-              className="text-violet-600 dark:text-cyan-400 hover:underline"
-            >
-              Forgot password?
-            </button>
+            {AUTH_EMAIL_ENABLED && (
+              <button
+                type="button"
+                onClick={() => navigate('forgot-password')}
+                className="text-violet-600 dark:text-cyan-400 hover:underline"
+              >
+                Forgot password?
+              </button>
+            )}
             <button
               type="button"
               onClick={() => navigate('signup')}
@@ -156,7 +165,7 @@ export const LoginPage: React.FC = () => {
           >
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
-          {showResendConfirm && supabaseConnected && (
+          {showResendConfirm && supabaseConnected && AUTH_EMAIL_ENABLED && (
             <button
               type="button"
               disabled={resendingConfirm}
@@ -229,6 +238,10 @@ export const SignupPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (import.meta.env.PROD && (!PUBLIC_SIGNUP_ENABLED || !AUTH_EMAIL_ENABLED || !supabaseConnected)) {
+      pushToast('info', 'New registrations are opening once verified email delivery is ready.');
+      return;
+    }
     setSubmitting(true);
     try {
       if (supabaseConnected) {
@@ -304,9 +317,9 @@ export const SignupPage: React.FC = () => {
           )}
         </div>
 
-        {demoModeActive && import.meta.env.PROD && (
+        {import.meta.env.PROD && (!PUBLIC_SIGNUP_ENABLED || !AUTH_EMAIL_ENABLED || !supabaseConnected) && (
           <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-            Public registration is temporarily paused while verified production email delivery is configured. Existing members can still sign in.
+            SHARESPACE public registration is being prepared. New accounts open after verified email delivery is enabled. Existing members can still sign in.
           </p>
         )}
         <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -385,13 +398,13 @@ export const SignupPage: React.FC = () => {
           </div>
           <button
             type="submit"
-            disabled={submitting || (demoModeActive && import.meta.env.PROD)}
+            disabled={submitting || (import.meta.env.PROD && (!PUBLIC_SIGNUP_ENABLED || !AUTH_EMAIL_ENABLED || !supabaseConnected))}
             className="w-full py-2.5 px-4 rounded-lg bg-violet-600 text-white text-sm font-semibold hover:bg-violet-500 disabled:opacity-50"
           >
             {submitting
               ? 'Creating Account...'
-              : demoModeActive && import.meta.env.PROD
-                ? 'Registration temporarily paused'
+              : import.meta.env.PROD && (!PUBLIC_SIGNUP_ENABLED || !AUTH_EMAIL_ENABLED || !supabaseConnected)
+                ? 'Registration opening soon'
                 : 'Create Account'}
           </button>
         </form>
@@ -430,6 +443,10 @@ export const ForgotPasswordPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (import.meta.env.PROD && !AUTH_EMAIL_ENABLED) {
+      pushToast('info', 'Password reset email will be available after email delivery setup is complete.');
+      return;
+    }
     try {
       if (supabaseConnected) {
         const res = await supabaseAuth.requestPasswordReset(
@@ -474,11 +491,19 @@ export const ForgotPasswordPage: React.FC = () => {
               className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#070B14] text-sm"
             />
           </div>
+          {import.meta.env.PROD && !AUTH_EMAIL_ENABLED && (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+              Password reset email is being configured. Please use your existing password to sign in.
+            </p>
+          )}
           <button
             type="submit"
-            className="w-full py-2.5 px-4 rounded-lg bg-violet-600 text-white text-sm font-semibold"
+            disabled={import.meta.env.PROD && !AUTH_EMAIL_ENABLED}
+            className="w-full py-2.5 px-4 rounded-lg bg-violet-600 text-white text-sm font-semibold disabled:opacity-50"
           >
-            {supabaseConnected ? 'Send Password Reset Email' : 'Request Reset Token'}
+            {import.meta.env.PROD && !AUTH_EMAIL_ENABLED
+              ? 'Email recovery opening soon'
+              : supabaseConnected ? 'Send Password Reset Email' : 'Request Reset Token'}
           </button>
         </form>
         {demoToken && !supabaseConnected && (
