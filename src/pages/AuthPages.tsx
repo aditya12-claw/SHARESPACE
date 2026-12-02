@@ -3,7 +3,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { apiFetch, setMemoryAuthToken } from '../lib/api';
 import { supabaseAuth } from '../lib/supabase';
-import { profilesService } from '../lib/supabaseServices';
+import { earlyAccessService, profilesService } from '../lib/supabaseServices';
 import type { UserProfile } from '../shared/types';
 
 const AUTH_EMAIL_ENABLED = import.meta.env.VITE_AUTH_EMAIL_ENABLED === 'true';
@@ -235,6 +235,49 @@ export const SignupPage: React.FC = () => {
   const [cityArea, setCityArea] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [waitlistEmail, setWaitlistEmail] = useState('');
+  const [waitlistCity, setWaitlistCity] = useState('');
+  const [waitlistInterest, setWaitlistInterest] = useState<'borrow' | 'lend' | 'both' | 'institution'>('both');
+  const [waitlistConsent, setWaitlistConsent] = useState(false);
+  const [waitlistWebsite, setWaitlistWebsite] = useState('');
+  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+  const [waitlistDone, setWaitlistDone] = useState(false);
+
+  const handleWaitlistSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (waitlistWebsite.trim()) {
+      setWaitlistDone(true);
+      return;
+    }
+    if (!waitlistConsent) {
+      pushToast('error', 'Please confirm consent before joining the early access list.');
+      return;
+    }
+    if (!supabaseConnected) {
+      pushToast('error', 'Early access is temporarily unavailable. Please try again shortly.');
+      return;
+    }
+    setWaitlistSubmitting(true);
+    try {
+      const result = await earlyAccessService.join({
+        email: waitlistEmail,
+        cityArea: waitlistCity,
+        interest: waitlistInterest,
+      });
+      if (!result.ok) throw new Error(result.error || 'Unable to join the early access list.');
+      setWaitlistDone(true);
+      pushToast(
+        'success',
+        result.alreadyOnList
+          ? 'This email is already on the SHARESPACE early access list.'
+          : 'You are on the SHARESPACE early access list.'
+      );
+    } catch (err) {
+      pushToast('error', err instanceof Error ? err.message : 'Unable to join the early access list.');
+    } finally {
+      setWaitlistSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -318,9 +361,91 @@ export const SignupPage: React.FC = () => {
         </div>
 
         {import.meta.env.PROD && (!PUBLIC_SIGNUP_ENABLED || !AUTH_EMAIL_ENABLED || !supabaseConnected) && (
-          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-            SHARESPACE public registration is being prepared. New accounts open after verified email delivery is enabled. Existing members can still sign in.
-          </p>
+          <section className="rounded-xl border border-violet-500/25 bg-violet-500/5 p-4 space-y-3">
+            <div>
+              <h2 className="font-semibold text-slate-900 dark:text-white">Get early access</h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                Tell us your area and how you plan to use SHARESPACE. Your details stay private and are used only for launch updates.
+              </p>
+            </div>
+            {waitlistDone ? (
+              <p className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+                Thanks — your early access interest has been recorded. No confirmation email is sent from this form.
+              </p>
+            ) : (
+              <form onSubmit={handleWaitlistSubmit} className="space-y-3">
+                <div>
+                  <label htmlFor="waitlist-email" className="block text-xs font-medium mb-1">Email address</label>
+                  <input
+                    id="waitlist-email"
+                    type="email"
+                    required
+                    maxLength={254}
+                    value={waitlistEmail}
+                    onChange={(e) => setWaitlistEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#070B14] text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="waitlist-city" className="block text-xs font-medium mb-1">City or campus area</label>
+                  <input
+                    id="waitlist-city"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={waitlistCity}
+                    onChange={(e) => setWaitlistCity(e.target.value)}
+                    placeholder="e.g. Bhopal or Central Campus"
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#070B14] text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="waitlist-interest" className="block text-xs font-medium mb-1">How will you use SHARESPACE?</label>
+                  <select
+                    id="waitlist-interest"
+                    value={waitlistInterest}
+                    onChange={(e) => setWaitlistInterest(e.target.value as typeof waitlistInterest)}
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#070B14] text-sm"
+                  >
+                    <option value="borrow">I want to borrow items</option>
+                    <option value="lend">I can lend items</option>
+                    <option value="both">Both borrow and lend</option>
+                    <option value="institution">College or institution partnership</option>
+                  </select>
+                </div>
+                <label className="flex items-start gap-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={waitlistConsent}
+                    onChange={(e) => setWaitlistConsent(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-300"
+                  />
+                  <span>I agree SHARESPACE may contact me about early access and launch updates. My email and area are not publicly visible.</span>
+                </label>
+                <input
+                  type="text"
+                  value={waitlistWebsite}
+                  onChange={(e) => setWaitlistWebsite(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                />
+                <button
+                  type="submit"
+                  disabled={waitlistSubmitting || !waitlistConsent}
+                  className="w-full rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                >
+                  {waitlistSubmitting ? 'Joining...' : 'Join early access'}
+                </button>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  No email confirmation is sent yet. You can review how information is used in the <button type="button" onClick={() => navigate('privacy')} className="underline hover:text-violet-600">Privacy Policy</button>.
+                </p>
+              </form>
+            )}
+          </section>
         )}
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
