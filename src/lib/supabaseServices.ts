@@ -360,9 +360,6 @@ export const resourcesService = {
       ctx.client.rpc('get_member_trust_stats', { p_user_id: resItem.data.ownerId }),
     ]);
 
-    // Increment view counter cleanly via SECURITY DEFINER RPC (fire-and-forget)
-    void ctx.client.rpc('increment_resource_views', { p_resource_id: resourceId });
-
     const statsRow = Array.isArray(statsRes.data) ? statsRes.data[0] : statsRes.data;
     const ownerReliability = statsRow
       ? calculateReliabilityMetrics({
