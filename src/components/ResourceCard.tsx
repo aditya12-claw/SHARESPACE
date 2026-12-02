@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Heart, MapPin } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { ResourceListing } from '../shared/types';
+import { formatINR } from '../shared/currency';
 import { ResourceVisual } from './ResourceVisual';
 
 interface ResourceCardProps {
@@ -99,7 +100,7 @@ export const ResourceCard: React.FC<ResourceCardProps> = ({ resource }) => {
               </span>
             ) : (
               <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                ${resource.pricePerDay}
+                ${formatINR(resource.pricePerDay)}
                 <span className="text-xs font-normal text-slate-500 dark:text-slate-400">/day</span>
               </span>
             )}
