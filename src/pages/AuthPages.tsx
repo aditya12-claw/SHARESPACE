@@ -168,7 +168,7 @@ export const LoginPage: React.FC = () => {
           )}
         </form>
 
-        {demoModeActive && (
+        {demoModeActive && !import.meta.env.PROD && (
           <div className="pt-5 border-t border-slate-200 dark:border-white/10 space-y-2.5">
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-cyan-500" aria-hidden="true" />
@@ -304,6 +304,11 @@ export const SignupPage: React.FC = () => {
           )}
         </div>
 
+        {demoModeActive && import.meta.env.PROD && (
+          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+            Public registration is temporarily paused while verified production email delivery is configured. Existing members can still sign in.
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
             <label htmlFor="signup-name" className="block text-xs font-medium mb-1">
@@ -380,10 +385,14 @@ export const SignupPage: React.FC = () => {
           </div>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || (demoModeActive && import.meta.env.PROD)}
             className="w-full py-2.5 px-4 rounded-lg bg-violet-600 text-white text-sm font-semibold hover:bg-violet-500 disabled:opacity-50"
           >
-            {submitting ? 'Creating Account...' : 'Create Account'}
+            {submitting
+              ? 'Creating Account...'
+              : demoModeActive && import.meta.env.PROD
+                ? 'Registration temporarily paused'
+                : 'Create Account'}
           </button>
         </form>
 
@@ -398,7 +407,7 @@ export const SignupPage: React.FC = () => {
           </button>
         </div>
 
-        {demoModeActive && (
+        {demoModeActive && !import.meta.env.PROD && (
           <div className="pt-4 border-t border-slate-200 dark:border-white/10">
             <button
               type="button"
