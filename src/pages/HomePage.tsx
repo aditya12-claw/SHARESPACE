@@ -11,7 +11,9 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useApp } from '../context/AppContext';
-import { HeroScene3D } from '../components/HeroScene3D';
+const HeroScene3D = React.lazy(() =>
+  import('../components/HeroScene3D').then((module) => ({ default: module.HeroScene3D }))
+);
 import { ResourceCard } from '../components/ResourceCard';
 import { RESOURCE_CATEGORIES } from '../shared/types';
 
@@ -112,7 +114,19 @@ export const HomePage: React.FC = () => {
             </motion.div>
 
             <div className="lg:col-span-7">
-              <HeroScene3D onSelectCategory={handle3DCategoryClick} />
+              <React.Suspense
+                fallback={
+                  <div
+                    className="relative w-full h-[420px] lg:h-[520px] rounded-2xl border border-slate-200 dark:border-white/10 bg-[#090F1E] overflow-hidden flex items-center justify-center"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <p className="text-sm text-slate-300">Loading interactive resource preview…</p>
+                  </div>
+                }
+              >
+                <HeroScene3D onSelectCategory={handle3DCategoryClick} />
+              </React.Suspense>
             </div>
           </div>
         </div>
