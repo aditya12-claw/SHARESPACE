@@ -269,6 +269,12 @@ const signupSchema = z.object({
 });
 
 app.post('/api/auth/signup', (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(503).json({
+      error: 'Public registration is temporarily paused until production email verification is configured.',
+    });
+    return;
+  }
   if (!checkAuthRateLimit(req.ip || 'unknown')) {
     res.status(429).json({ error: 'Too many requests. Please wait a minute.' });
     return;
@@ -399,6 +405,10 @@ app.get('/api/auth/me', (req: AuthedRequest, res) => {
 });
 
 app.post('/api/auth/forgot-password', (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(503).json({ error: 'Password-reset email delivery is not configured for production yet.' });
+    return;
+  }
   const email = String(req.body?.email || '').trim().toLowerCase();
   const row = db.prepare('SELECT id FROM profiles WHERE email = ?').get(email) as
     | { id: string }
@@ -418,6 +428,10 @@ app.post('/api/auth/forgot-password', (req, res) => {
 });
 
 app.post('/api/auth/reset-password', (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(503).json({ error: 'Local demo password resets are disabled in production.' });
+    return;
+  }
   const schema = z.object({
     token: z.string().min(8),
     newPassword: z.string().min(8).max(128),
@@ -443,6 +457,10 @@ app.post('/api/auth/reset-password', (req, res) => {
 });
 
 app.post('/api/auth/verify-email', requireAuth, (req: AuthedRequest, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(503).json({ error: 'Local preview email tokens are disabled in production.' });
+    return;
+  }
   const token = String(req.body?.token || '').trim();
   const user = req.user!;
   if (token) {
@@ -473,6 +491,10 @@ app.post('/api/auth/verify-email', requireAuth, (req: AuthedRequest, res) => {
 });
 
 app.post('/api/auth/verify-phone', requireAuth, (req: AuthedRequest, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(503).json({ error: 'Phone verification is not available until a production SMS provider is configured.' });
+    return;
+  }
   const user = req.user!;
   const code = String(req.body?.code || '').trim();
   const rawPhone = String(req.body?.phone || '').replace(/\D/g, '');
