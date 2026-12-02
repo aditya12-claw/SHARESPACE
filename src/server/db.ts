@@ -355,6 +355,43 @@ export function initializeDatabase(): void {
       maintenance_notice TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS payment_orders (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      resource_id TEXT NOT NULL,
+      razorpay_order_id TEXT NOT NULL UNIQUE,
+      razorpay_payment_id TEXT UNIQUE,
+      amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+      currency TEXT NOT NULL DEFAULT 'INR',
+      plan TEXT NOT NULL CHECK (plan = 'featured_listing_7d'),
+      status TEXT NOT NULL DEFAULT 'created' CHECK (status IN ('created', 'paid', 'failed')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      paid_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_payment_orders_resource ON payment_orders(resource_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS paid_listing_entitlements (
+      id TEXT PRIMARY KEY,
+      resource_id TEXT NOT NULL UNIQUE,
+      user_id TEXT NOT NULL,
+      order_id TEXT NOT NULL UNIQUE,
+      starts_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'expired', 'revoked')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_paid_listing_entitlements_active
+      ON paid_listing_entitlements(status, expires_at);
+
+    CREATE TABLE IF NOT EXISTS payment_webhook_events (
+      event_id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      processed_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   // Safe idempotent column migrations for existing SQLite databases
