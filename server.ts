@@ -45,6 +45,11 @@ import {
 } from './src/server/supabaseAdmin';
 import { findSafeMeetupSpotsWithGemini, MapsGroundingError } from './src/server/mapsGrounding';
 import { getBackupStatus, startBackupScheduler } from './src/server/backup';
+import {
+  getEmailDeliveryConfig,
+  hashEmailVerificationToken,
+  sendEmailVerification,
+} from './src/server/emailDelivery';
 
 initializeDatabase();
 
@@ -63,6 +68,50 @@ function isProductionRuntime(): boolean {
     String(process.env.NODE_ENV || '').toLowerCase() === 'production' ||
     String(process.env.RAILWAY_ENVIRONMENT || '').toLowerCase() === 'production'
   );
+}
+
+function isEmailDeliveryConfigured(): boolean {
+  return Boolean(getEmailDeliveryConfig());
+}
+
+const emailResendRateMap = new Map<string, { count: number; resetAt: number }>();
+function checkEmailResendRateLimit(ip: string, email: string): boolean {
+  const now = Date.now();
+  const key = crypto.createHash('sha256').update(ip + ':' + email).digest('hex');
+  const entry = emailResendRateMap.get(key);
+  if (!entry || entry.resetAt <= now) {
+    emailResendRateMap.set(key, { count: 1, resetAt: now + 15 * 60_000 });
+    if (emailResendRateMap.size > 5_000) {
+      for (const [storedKey, value] of emailResendRateMap) {
+        if (value.resetAt <= now) emailResendRateMap.delete(storedKey);
+      }
+    }
+    return true;
+  }
+  if (entry.count >= 3) return false;
+  entry.count += 1;
+  return true;
+}
+
+async function issueProductionEmailVerification(user: {
+  id: string;
+  email: string;
+  displayName: string;
+}): Promise<void> {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = hashEmailVerificationToken(token);
+  db.prepare('UPDATE email_verifications SET used = 1 WHERE user_id = ? AND used = 0').run(user.id);
+  db.prepare('INSERT INTO email_verifications (token, user_id, expires_at) VALUES (?, ?, ?)').run(
+    tokenHash,
+    user.id,
+    new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+  );
+  try {
+    await sendEmailVerification({ email: user.email, displayName: user.displayName, token });
+  } catch (error) {
+    db.prepare('DELETE FROM email_verifications WHERE token = ? AND user_id = ?').run(tokenHash, user.id);
+    throw error;
+  }
 }
 
 app.set('trust proxy', true);
@@ -182,7 +231,11 @@ function getUserFromRequest(req: AuthedRequest): UserProfile | null {
   const row = db.prepare('SELECT * FROM profiles WHERE id = ?').get(session.user_id) as
     | Record<string, unknown>
     | undefined;
-  if (!row || Boolean(row.is_suspended)) return null;
+  if (
+    !row ||
+    Boolean(row.is_suspended) ||
+    (!Boolean(row.is_demo) && !Boolean(row.email_verified))
+  ) return null;
 
   req.sessionToken = token;
   return mapUserProfile(row, isUserAdmin(String(row.id)));
@@ -289,6 +342,7 @@ app.get('/api/health', (_req, res) => {
     storageEngine: status.storageEngine,
     backups: getBackupStatus(),
     settings: getPlatformSettings(),
+    emailDeliveryConfigured: isEmailDeliveryConfigured(),
   });
 });
 
@@ -312,8 +366,12 @@ function getRazorpayCredentials(): RazorpayCredentials | null {
 }
 
 function isFeaturedPaymentsEnabled(): boolean {
+  // The live marketplace still uses local SQLite sessions. Razorpay order creation
+  // currently requires the Supabase Auth + PostgreSQL adapter, so fail closed until
+  // that adapter is genuinely connected rather than mixing two identity stores.
   return String(process.env.PAYMENTS_ENABLED || '').toLowerCase() === 'true'
-    && Boolean(getRazorpayCredentials());
+    && Boolean(getRazorpayCredentials())
+    && getServerSupabaseStatus().supabaseAdapterConnected;
 }
 
 async function fetchRazorpayApi(
@@ -768,10 +826,14 @@ const signupSchema = z.object({
   cityArea: z.string().min(2).max(80),
 });
 
-app.post('/api/auth/signup', (req, res) => {
-  if (isProductionRuntime()) {
+app.post('/api/auth/signup', async (req, res) => {
+  if (isProductionRuntime() && (
+    String(process.env.VITE_PUBLIC_SIGNUP_ENABLED || '').toLowerCase() !== 'true' ||
+    String(process.env.VITE_AUTH_EMAIL_ENABLED || '').toLowerCase() !== 'true' ||
+    !isEmailDeliveryConfigured()
+  )) {
     res.status(503).json({
-      error: 'Public registration is temporarily paused until production email verification is configured.',
+      error: 'Public registration is paused until verified email delivery is configured and enabled.',
     });
     return;
   }
@@ -804,6 +866,36 @@ app.post('/api/auth/signup', (req, res) => {
      VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0)`
   ).run(id, email, username, parsed.data.displayName.trim(), passHash, parsed.data.cityArea.trim());
 
+  if (isProductionRuntime()) {
+    try {
+      await issueProductionEmailVerification({
+        id,
+        email,
+        displayName: parsed.data.displayName.trim(),
+      });
+    } catch {
+      // Do not leave an account that cannot complete its required verification.
+      db.prepare('DELETE FROM profiles WHERE id = ?').run(id);
+      res.status(503).json({ error: 'Verification email could not be sent. Please try again later.' });
+      return;
+    }
+
+    createNotification({
+      userId: id,
+      type: 'moderation',
+      title: 'Welcome to SHARESPACE',
+      body: 'Check your inbox for a one-time email verification link before signing in.',
+      linkView: 'settings',
+    });
+    res.status(201).json({
+      ok: true,
+      requiresEmailVerification: true,
+      message: 'Check your inbox for a verification link before signing in.',
+    });
+    return;
+  }
+
+  // Local development retains the clearly labeled preview-token workflow.
   const verifyToken = crypto.randomBytes(16).toString('hex');
   db.prepare(
     `INSERT INTO email_verifications (token, user_id, expires_at) VALUES (?, ?, ?)`
@@ -854,12 +946,54 @@ app.post('/api/auth/login', (req, res) => {
     res.status(403).json({ error: 'This account is currently suspended.' });
     return;
   }
+  if (!Boolean(row.is_demo) && !Boolean(row.email_verified)) {
+    res.status(403).json({ error: 'Please verify your email before signing in.' });
+    return;
+  }
 
   const token = createSession(String(row.id), req, res);
   res.json({
     token,
     user: mapUserProfile(row, isUserAdmin(String(row.id))),
   });
+});
+
+app.post('/api/auth/resend-verification', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const genericResponse = {
+    ok: true,
+    message: 'If an unverified account matches that address, a verification email will be sent.',
+  };
+  if (!email || email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    res.json(genericResponse);
+    return;
+  }
+  if (!checkAuthRateLimit(req.ip || 'unknown') || !checkEmailResendRateLimit(req.ip || 'unknown', email)) {
+    res.status(429).json({ error: 'Too many resend attempts. Please try again later.' });
+    return;
+  }
+  if (!isEmailDeliveryConfigured()) {
+    res.status(503).json({ error: 'Email delivery is not configured yet.' });
+    return;
+  }
+  const row = db.prepare(
+    'SELECT id, email, display_name, email_verified, is_demo FROM profiles WHERE email = ?'
+  ).get(email) as {
+    id: string; email: string; display_name: string; email_verified: number; is_demo: number;
+  } | undefined;
+  if (row && !Boolean(row.email_verified) && !Boolean(row.is_demo)) {
+    try {
+      await issueProductionEmailVerification({
+        id: row.id,
+        email: row.email,
+        displayName: row.display_name,
+      });
+    } catch {
+      // Keep the response neutral to avoid leaking whether an account exists.
+      console.warn('SHARESPACE verification email delivery failed.');
+    }
+  }
+  res.json(genericResponse);
 });
 
 app.post('/api/auth/demo-login', (req, res) => {
@@ -954,6 +1088,57 @@ app.post('/api/auth/reset-password', (req, res) => {
   );
   db.prepare('UPDATE password_resets SET used = 1 WHERE token = ?').run(parsed.data.token);
   res.json({ ok: true });
+});
+
+app.get('/api/auth/verify-email', (req, res) => {
+  const token = String(req.query.token || '').trim();
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+
+  const renderResult = (success: boolean) => {
+    const heading = success ? 'Email verified' : 'Verification link invalid or expired';
+    const message = success
+      ? 'Your SHARESPACE email is confirmed. You can now sign in.'
+      : 'This verification link is invalid, expired, or has already been used. Request a fresh link from the sign-in page.';
+    const color = success ? '#15803d' : '#b45309';
+    res.status(success ? 200 : 400).type('html').send(
+      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + heading + ' · SHARESPACE</title>' +
+      '<body style="margin:0;background:#0b1020;color:#f8fafc;font-family:Arial,sans-serif;display:grid;min-height:100vh;place-items:center"><main style="max-width:480px;margin:24px;padding:32px;border:1px solid #334155;border-radius:18px;background:#111827"><h1 style="color:' + color + '">' + heading + '</h1><p style="line-height:1.6;color:#cbd5e1">' + message + '</p><a href="/" style="display:inline-block;margin-top:12px;padding:11px 16px;border-radius:8px;background:#6d4aff;color:white;text-decoration:none">Open SHARESPACE</a></main></body></html>'
+    );
+  };
+
+  if (!token || token.length < 20 || token.length > 512) {
+    renderResult(false);
+    return;
+  }
+  let tokenHash: string;
+  try {
+    tokenHash = hashEmailVerificationToken(token);
+  } catch {
+    renderResult(false);
+    return;
+  }
+  const record = db.prepare(
+    'SELECT user_id FROM email_verifications WHERE token = ? AND used = 0 AND expires_at > ?'
+  ).get(tokenHash, new Date().toISOString()) as { user_id: string } | undefined;
+  if (!record) {
+    renderResult(false);
+    return;
+  }
+  const consumed = db.prepare(
+    'UPDATE email_verifications SET used = 1 WHERE token = ? AND user_id = ? AND used = 0 AND expires_at > ?'
+  ).run(tokenHash, record.user_id, new Date().toISOString());
+  if (Number(consumed.changes) !== 1) {
+    renderResult(false);
+    return;
+  }
+  db.prepare("UPDATE profiles SET email_verified = 1, updated_at = datetime('now') WHERE id = ?").run(record.user_id);
+  db.prepare(
+    `INSERT INTO verification_records (id, user_id, verification_type, status, verified_at)
+     VALUES (?, ?, 'email', 'verified', datetime('now'))`
+  ).run('ver-' + crypto.randomUUID(), record.user_id);
+  renderResult(true);
 });
 
 app.post('/api/auth/verify-email', requireAuth, (req: AuthedRequest, res) => {
