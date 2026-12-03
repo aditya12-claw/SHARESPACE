@@ -108,8 +108,8 @@ function readRouteFromLocation(): { view: AppView; param: string | null } | null
   if (segments[0] === 'resource' && segments[1]) {
     return { view: 'resource-detail', param: decodeURIComponent(segments[1]) };
   }
-  const slug = segments[0] || 'home';
-  return PUBLIC_ROUTE_VIEWS.has(slug) ? { view: slug as AppView, param: null } : null;
+  const slug = (segments[0] || 'home') as AppView;
+  return PUBLIC_ROUTE_VIEWS.has(slug) ? { view: slug, param: null } : null;
 }
 
 function routePathForView(view: AppView, param: string | null): string | null {
