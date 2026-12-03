@@ -234,7 +234,7 @@ function getUserFromRequest(req: AuthedRequest): UserProfile | null {
   if (
     !row ||
     Boolean(row.is_suspended) ||
-    (!Boolean(row.is_demo) && !Boolean(row.email_verified))
+    (isProductionRuntime() && !Boolean(row.is_demo) && !Boolean(row.email_verified))
   ) return null;
 
   req.sessionToken = token;
