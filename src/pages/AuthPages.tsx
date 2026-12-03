@@ -52,7 +52,10 @@ export const LoginPage: React.FC = () => {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Login failed.';
-      if (supabaseConnected && AUTH_EMAIL_ENABLED && message.toLowerCase().includes('not been confirmed')) {
+      if (
+        AUTH_EMAIL_ENABLED &&
+        (message.toLowerCase().includes('not been confirmed') || message.toLowerCase().includes('verify your email'))
+      ) {
         setShowResendConfirm(true);
       }
       pushToast('error', message);
@@ -72,9 +75,16 @@ export const LoginPage: React.FC = () => {
     }
     setResendingConfirm(true);
     try {
-      const res = await supabaseAuth.resendConfirmation(email);
-      if (!res.ok) throw new Error(res.error || 'Could not resend confirmation email.');
-      pushToast('success', 'Confirmation email sent! Check your inbox and spam folder.');
+      if (supabaseConnected) {
+        const res = await supabaseAuth.resendConfirmation(email);
+        if (!res.ok) throw new Error(res.error || 'Could not resend confirmation email.');
+      } else {
+        await apiFetch('/api/auth/resend-verification', {
+          method: 'POST',
+          body: JSON.stringify({ email }),
+        });
+      }
+      pushToast('success', 'If your account needs verification, a confirmation email will be sent. Check your inbox and spam folder.');
       setShowResendConfirm(false);
     } catch (err) {
       pushToast('error', err instanceof Error ? err.message : 'Could not resend confirmation.');
@@ -293,7 +303,7 @@ export const SignupPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (import.meta.env.PROD && (!PUBLIC_SIGNUP_ENABLED || !AUTH_EMAIL_ENABLED || !supabaseConnected)) {
+    if (import.meta.env.PROD && (!PUBLIC_SIGNUP_ENABLED || !AUTH_EMAIL_ENABLED)) {
       pushToast('info', 'New registrations are opening once verified email delivery is ready.');
       return;
     }
@@ -320,13 +330,22 @@ export const SignupPage: React.FC = () => {
         }
       } else {
         const res = await apiFetch<{
-          token: string;
-          user: UserProfile;
+          token?: string;
+          user?: UserProfile;
           emailVerificationPreviewToken?: string;
+          requiresEmailVerification?: boolean;
         }>('/api/auth/signup', {
           method: 'POST',
           body: JSON.stringify({ displayName, username, email, cityArea, password }),
         });
+        if (res.requiresEmailVerification) {
+          pushToast('success', 'Account created. Check your inbox and verify your email before signing in.');
+          navigate('login');
+          return;
+        }
+        if (!res.token || !res.user) {
+          throw new Error('Account response was incomplete. Please try again.');
+        }
         setMemoryAuthToken(res.token);
         await refreshAll();
         pushToast(
@@ -372,7 +391,7 @@ export const SignupPage: React.FC = () => {
           )}
         </div>
 
-        {import.meta.env.PROD && (!PUBLIC_SIGNUP_ENABLED || !AUTH_EMAIL_ENABLED || !supabaseConnected) && (
+        {import.meta.env.PROD && (!PUBLIC_SIGNUP_ENABLED || !AUTH_EMAIL_ENABLED) && (
           <section className="rounded-xl border border-violet-500/25 bg-violet-500/5 p-4 space-y-3">
             <div>
               <h2 className="font-semibold text-slate-900 dark:text-white">Get early access</h2>

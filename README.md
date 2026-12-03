@@ -66,8 +66,13 @@ You can set up Supabase directly from your phone or desktop browser at [supabase
 Copy `.env.example` to `.env` (or add these inside your hosting provider's **Environment Variables** dashboard):
 - `VITE_SUPABASE_URL`: Your Supabase Project URL
 - `VITE_SUPABASE_ANON_KEY`: Your Supabase anon key
-- `APP_URL`: Your live domain (e.g. `https://sharespace.example.com`)
-- `PORT`: `3000` (most hosts inject this automatically)
+- `APP_URL`: Your live HTTPS domain (currently `https://sharespace-production.up.railway.app`)
+- `BREVO_API_KEY`: Private Brevo transactional API key for the SQLite/local-auth verification path
+- `EMAIL_FROM`: Sender address verified in Brevo
+- `EMAIL_FROM_NAME`: Optional sender display name (defaults to `SHARESPACE`)
+- `VITE_AUTH_EMAIL_ENABLED`: Keep `false` until email delivery and verification are tested
+- `VITE_PUBLIC_SIGNUP_ENABLED`: Keep `false` until registration, database, and security checks pass
+- `PORT`: `3000` (Railway injects this automatically)
 
 > **Security Note**: Never put `service_role` secrets or private keys into `VITE_*` variables or commit `.env` files to Git.
 
@@ -105,9 +110,12 @@ In production, admin access is stored server-side in `admin_roles` — never exp
 
 ---
 
+
+- **Email Verification**: The SQLite production signup path can send one-time verification links through Brevo's transactional email API. Configure a verified sender and keep both public signup flags disabled until end-to-end delivery is tested. If Supabase Auth is active in the frontend, configure SMTP under Supabase Authentication instead; the server-side Brevo API key does not configure Supabase Auth by itself.
+- **Marketplace Payouts / KYC**: SHARESPACE does not collect PAN, Aadhaar, bank details, or KYC document images. Seller onboarding and transfers require a Razorpay Route approval and provider-managed Linked Account KYC before any money movement.
 ## Troubleshooting & Known Limitations
 
-- **Payments Disabled by Default**: Platform fee percentages can be configured in the Admin Console, but live credit card collection (`payments_enabled`) is intentionally disabled until a licensed payment provider (such as Stripe Connect) is integrated and legal terms are finalized.
+- **Payments Disabled by Default**: SHARESPACE contains a Razorpay Standard Checkout flow for a ₹49 / 7-day Featured Listing, but live collection remains disabled until the Supabase user/resource path, Razorpay credentials, webhook signature, merchant activation, and test transactions are verified. Marketplace seller payouts are a separate Razorpay Route / Linked Accounts integration and are not implemented or enabled.
 - **Legal Policies**: The built-in Privacy Policy and Terms of Use pages are clean startup templates — have them reviewed by legal counsel for your jurisdiction before collecting real user data or money.
 - **Demo Mode Notice**: When Supabase environment variables are not set, the platform runs in persistent local Demo Mode so every workflow can be tested without external keys.
 - **Image Uploads**: Uploads only accept real JPEG, PNG, or WebP files under 2MB (validated by magic bytes).
