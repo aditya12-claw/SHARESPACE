@@ -24,7 +24,9 @@ export function getEmailDeliveryConfig(
     return null;
   }
 
-  if (parsed.protocol !== 'https:' && !(env.NODE_ENV !== 'production' && parsed.protocol === 'http:')) {
+  const isProduction = String(env.NODE_ENV || '').toLowerCase() === 'production'
+    || String(env.RAILWAY_ENVIRONMENT || '').toLowerCase() === 'production';
+  if (parsed.protocol !== 'https:' && !( !isProduction && parsed.protocol === 'http:')) {
     return null;
   }
 
