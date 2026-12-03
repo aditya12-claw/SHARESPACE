@@ -366,12 +366,12 @@ function getRazorpayCredentials(): RazorpayCredentials | null {
 }
 
 function isFeaturedPaymentsEnabled(): boolean {
-  // The live marketplace still uses local SQLite sessions. Razorpay order creation
-  // currently requires the Supabase Auth + PostgreSQL adapter, so fail closed until
-  // that adapter is genuinely connected rather than mixing two identity stores.
+  // Razorpay order creation uses a Supabase user-scoped bearer token and RLS-backed
+  // resource lookup. Require the public Supabase client configuration as well as all
+  // Razorpay secrets; do not treat the local SQLite session as a payment identity.
   return String(process.env.PAYMENTS_ENABLED || '').toLowerCase() === 'true'
     && Boolean(getRazorpayCredentials())
-    && getServerSupabaseStatus().supabaseAdapterConnected;
+    && getServerSupabaseStatus().clientKeysConfigured;
 }
 
 async function fetchRazorpayApi(
