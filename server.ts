@@ -946,7 +946,7 @@ app.post('/api/auth/login', (req, res) => {
     res.status(403).json({ error: 'This account is currently suspended.' });
     return;
   }
-  if (!Boolean(row.is_demo) && !Boolean(row.email_verified)) {
+  if (isProductionRuntime() && !Boolean(row.is_demo) && !Boolean(row.email_verified)) {
     res.status(403).json({ error: 'Please verify your email before signing in.' });
     return;
   }
@@ -1119,26 +1119,36 @@ app.get('/api/auth/verify-email', (req, res) => {
     renderResult(false);
     return;
   }
-  const record = db.prepare(
-    'SELECT user_id FROM email_verifications WHERE token = ? AND used = 0 AND expires_at > ?'
-  ).get(tokenHash, new Date().toISOString()) as { user_id: string } | undefined;
-  if (!record) {
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    const now = new Date().toISOString();
+    const record = db.prepare(
+      'SELECT user_id FROM email_verifications WHERE token = ? AND used = 0 AND expires_at > ?'
+    ).get(tokenHash, now) as { user_id: string } | undefined;
+    if (!record) {
+      db.exec('ROLLBACK');
+      renderResult(false);
+      return;
+    }
+    const consumed = db.prepare(
+      'UPDATE email_verifications SET used = 1 WHERE token = ? AND user_id = ? AND used = 0 AND expires_at > ?'
+    ).run(tokenHash, record.user_id, now);
+    if (Number(consumed.changes) !== 1) {
+      db.exec('ROLLBACK');
+      renderResult(false);
+      return;
+    }
+    db.prepare("UPDATE profiles SET email_verified = 1, updated_at = datetime('now') WHERE id = ?").run(record.user_id);
+    db.prepare(
+      `INSERT INTO verification_records (id, user_id, verification_type, status, verified_at)
+       VALUES (?, ?, 'email', 'verified', datetime('now'))`
+    ).run('ver-' + crypto.randomUUID(), record.user_id);
+    db.exec('COMMIT');
+    renderResult(true);
+  } catch {
+    try { db.exec('ROLLBACK'); } catch { /* transaction already ended */ }
     renderResult(false);
-    return;
   }
-  const consumed = db.prepare(
-    'UPDATE email_verifications SET used = 1 WHERE token = ? AND user_id = ? AND used = 0 AND expires_at > ?'
-  ).run(tokenHash, record.user_id, new Date().toISOString());
-  if (Number(consumed.changes) !== 1) {
-    renderResult(false);
-    return;
-  }
-  db.prepare("UPDATE profiles SET email_verified = 1, updated_at = datetime('now') WHERE id = ?").run(record.user_id);
-  db.prepare(
-    `INSERT INTO verification_records (id, user_id, verification_type, status, verified_at)
-     VALUES (?, ?, 'email', 'verified', datetime('now'))`
-  ).run('ver-' + crypto.randomUUID(), record.user_id);
-  renderResult(true);
 });
 
 app.post('/api/auth/verify-email', requireAuth, (req: AuthedRequest, res) => {
